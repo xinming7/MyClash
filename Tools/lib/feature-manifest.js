@@ -143,11 +143,11 @@ const FEATURES = [
         id: 'custom-ruleset-rules',
         why: '自定义规则集对应的分流规则，必须与 provider 同时存在',
         marker: /'RULE-SET,custom_proxy,默认代理'/,
-        // 锚点取「私有网络直连」这组的开头（空行 + 注释 + 首条规则），全部是上游原文。
-        // 曾经锚 `'DOMAIN,static-file-global.353355.xyz,直连',`——那是 prefix-domains 注入的产物，
-        // 等于把本补丁的存活押在另一个补丁上。改成 insertBefore 后插入位置不变，但不再有跨补丁依赖。
+        // 锚点只取「私有网络直连」注释：它在两版脚本中唯一，且不随私有规则的值/IP 版本变化。
+        // 2026-11-29 上游把首条规则从 `直连` 改成 `DIRECT`，多行锚点因此失效；
+        // 继续绑定规则文本会把一次纯语法调整变成同步故障。
         op: 'insertBefore',
-        anchor: ['  // 私有网络直连', "  'RULE-SET,private,直连',"],
+        anchor: '  // 私有网络直连',
         text: [
           '',
           '  // 自定义规则集（ruleset-builder 产物，独立维护，始终生效）',

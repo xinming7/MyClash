@@ -134,9 +134,9 @@
 
 ### M4 `meow-dns-no-system` — `nameserver-policy` 的 `'system'`
 
-- **位置**：`:1910` `'rule-set:private': 'system'`
+- **位置**：`buildDnsAndHostsConfig` 的 `nameserver-policy`：`'*': 'system'`（上游 2026-11-29 新增）与 `'rule-set:private': 'system'`
 - **原因**：实证 #5，meow 不支持 `system` 且按 Class A **直接退出**，不降级。更坑的是 **`-t` 检不出来**
-- **改法**：换成一个显式直连 DNS（建议 `['223.5.5.5', '119.29.29.29']`），或 `?proxy=DIRECT` 形式
+- **改法**：两个 `system` 都换成显式直连 DNS `['223.5.5.5', '119.29.29.29']`；旧版本没有 `'*'` 时只替换 `rule-set:private`
 - **影响**：致命项。语义从"系统解析器"变成"指定公共 DNS"，内网域名解析行为会变——必须在文档里写明，并建议内网用户自行补 `nameserver-policy`
 
 ### M5 `meow-quic-rule-flatten` — QUIC 屏蔽规则去掉内嵌 `RULE-SET`

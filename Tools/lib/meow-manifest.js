@@ -110,11 +110,22 @@ const MEOW_FEATURES = [
       {
         id: 'meow-foreign-dns-proxy-tag',
         why: 'https://...#默认代理 会被 meow 当成 SNI，DNS 静默不走代理（实证 #3）；?proxy= 才是出口（实证 #4）',
-        marker: /const foreignDNS = \['https:\/\/cloudflare-dns\.com\/dns-query\?proxy=/,
+        marker: /const foreignDNS = \[[^\]]*dns-query\?proxy=默认代理/,
         op: 'replace',
-        anchor:
-          "const foreignDNS = ['https://cloudflare-dns.com/dns-query#默认代理', 'https://dns.google/dns-query#默认代理'];",
-        text: "const foreignDNS = [\n  'https://cloudflare-dns.com/dns-query?proxy=默认代理',\n  'https://dns.google/dns-query?proxy=默认代理',\n];",
+        anchor: [
+          {
+            // 2026-11-29 上游把 Cloudflare DoH 换成明文 IP；明文条目可以保留 #NAME，
+            // 只转换真正会被 meow 误当成 SNI 的加密 DNS URL。
+            anchor: "const foreignDNS = ['1.1.1.1#默认代理', 'https://dns.google/dns-query#默认代理'];",
+            text: "const foreignDNS = ['1.1.1.1#默认代理', 'https://dns.google/dns-query?proxy=默认代理'];",
+          },
+          {
+            // 兼容旧上游形态，便于回放历史提交/临时 ref。
+            anchor:
+              "const foreignDNS = ['https://cloudflare-dns.com/dns-query#默认代理', 'https://dns.google/dns-query#默认代理'];",
+            text: "const foreignDNS = [\n  'https://cloudflare-dns.com/dns-query?proxy=默认代理',\n  'https://dns.google/dns-query?proxy=默认代理',\n];",
+          },
+        ],
       },
       {
         id: 'meow-strip-dns-suffix',
@@ -136,8 +147,21 @@ const MEOW_FEATURES = [
         why: "meow 不认 'system' 且按 Class A 直接退出、不降级，且 -t 检不出来（实证 #5/#17）",
         marker: /'rule-set:private': \['223\.5\.5\.5', '119\.29\.29\.29'\],/,
         op: 'replace',
-        anchor: "'rule-set:private': 'system',",
-        text: "      'rule-set:private': ['223.5.5.5', '119.29.29.29'],",
+        anchor: [
+          {
+            // 2026-11-29 上游新增默认兜底 '*': 'system'，meow 同样不认。
+            anchor: ["'*': 'system',", "'rule-set:private': 'system',"],
+            text: [
+              "      '*': ['223.5.5.5', '119.29.29.29'],",
+              "      'rule-set:private': ['223.5.5.5', '119.29.29.29'],",
+            ].join('\n'),
+          },
+          {
+            // 兼容尚未引入 wildcard 兜底的上游/历史版本。
+            anchor: "'rule-set:private': 'system',",
+            text: "      'rule-set:private': ['223.5.5.5', '119.29.29.29'],",
+          },
+        ],
       },
     ],
   },

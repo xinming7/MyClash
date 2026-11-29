@@ -159,10 +159,16 @@ jobs:
         if: steps.gate.outputs.has_update == '1'
         run: node Tools/sync-upstream.js replay --ref "$UPSTREAM_REF"
 
+      - name: 生成 · Meow-RS 产物
+        if: steps.gate.outputs.has_update == '1'
+        run: node Tools/build-meow.js
+
       - name: 校验 · 测试套件
         if: steps.gate.outputs.has_update == '1'
         run: |
           npm --prefix Test install
+          node Tools/build-meow.js --check
+          node Tools/meow-emit.js Script/meowScript.js "$RUNNER_TEMP/meow.json" '{"VG":true}'
           node Test/run-tests.js
           node Test/run-fork-tests.js
 
@@ -290,6 +296,9 @@ jobs:
             fi
             node Tools/sync-upstream.js verify
             node Tools/sync-upstream.js replay --ref "$UPSTREAM_REF"
+            node Tools/build-meow.js
+            node Tools/build-meow.js --check
+            node Tools/meow-emit.js Script/meowScript.js "$RUNNER_TEMP/meow.json" '{"VG":true}'
             node Test/run-tests.js
             node Test/run-fork-tests.js
             # 合并进来的远程提交也可能改了行号；修正后必须自己提交，否则改动只留在工作区

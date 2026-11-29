@@ -48,7 +48,7 @@ const TARGETS = [
 const FORBIDDEN = [
   { id: 'default-ns-tagged', re: /const defaultDNS = \[[^\]]*[#?]/ },
   { id: 'proxy-ns-tagged', re: /const proxyServerDNS = \[[^\]]*[#?]/ },
-  { id: 'foreign-dns-hash-tag', re: /const foreignDNS = \[[^\]]*#/ },
+  { id: 'foreign-dns-hash-tag', re: /const foreignDNS = \[[^\]]*https?:\/\/[^'\]]*#/ },
   { id: 'ns-policy-system', re: /'rule-set:private': 'system'/ },
   { id: 'lb-sticky-sessions', re: /strategy: 'sticky-sessions'/ },
   { id: 'tun-stack-mips', re: /stack: 'mips'/ },

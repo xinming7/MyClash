@@ -48,7 +48,7 @@
 
 `meow-rs` 是 mihomo 的 Rust 重写内核。它有 3 处硬性方言（DNS 段的两处代理标签、`nameserver-policy` 的 `system`）会让**整份配置被拒绝**，另有若干写法被静默忽略。因此本 fork 额外维护一份 meow 版脚本。
 
-- **它是生成物，不要手改**：`Tools/build-meow.js` 读 `Script/mihomoScript.js`，按 `Tools/lib/meow-manifest.js` 的 13 条补丁（8 方言 + 5 结构）生成 `Script/meowScript.js`。上游同步后重跑一次生成即可，没有人工合并。
+- **它是生成物，不要手改**：`Tools/build-meow.js` 读 `Script/mihomoScript.js`，按 `Tools/lib/meow-manifest.js` 的 13 条补丁（8 方言 + 5 结构）生成 `Script/meowScript.js`。`upstream-sync` 会在 replay 后自动重跑生成，并用 `build-meow --check` + `meow-emit.js` 校验生成物；手工同步时也要执行同一顺序。
 - **不进 `sync-upstream` 的派生体系**：不在 `DEFAULT_FILES` 里；`patch-engine.flavorOf()` 白名单没有它（故意如此，误用会直接报"无法识别的目标文件"，避免半注入）。`MEOW_FEATURES` 全部标 `only: 'meow'`，与 `FEATURES` 互不串门。
 - **`Script/mihomoScript.js` 一行不改**：方言差异不通过运行时开关实现，避免 mihomo 用户承担回归风险。
 - 改动前先读 `Docs/MeowRS适配方案.md`（逐项原因与实测依据）与 `Docs/MeowRS.md`（给用户的差异说明）。
@@ -134,9 +134,9 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 **核心思路：两个脚本 + 两个静态配置是「上游原版 + 特性清单」的派生产物，不是合并对象。** 因此冲突时不做人工式合并，而是取上游侧再重新注入，正确性由 `replay` 逐字节保证。
 
-流程：预检（`replay` 基准 = 上次已合并的上游提交）→ 建临时分支 `sync/upstream-<时间戳>` → 合并 → 注入 → verify → 幂等二次 apply → `replay --ref upstream` → 跑测试（`run-tests.js` + `run-fork-tests.js`）→ **内核校验八份配置** → 文档行号 `--fix` + `--strict` → 全绿才 merge 到 main 并 push（推的是 `main`，不是 `stable`，所以这一步不会直接影响客户端）。
+流程：预检（`replay` 基准 = 上次已合并的上游提交）→ 建临时分支 `sync/upstream-<时间戳>` → 合并 → 注入 → verify → 幂等二次 apply → `replay --ref upstream` → 生成 Meow-RS 产物并做 `build-meow --check` / `meow-emit.js` 方言断言 → 跑测试（`run-tests.js` + `run-fork-tests.js`）→ **内核校验八份配置** → 文档行号 `--fix` + `--strict` → 全绿才 merge 到 main 并 push（推的是 `main`，不是 `stable`，所以这一步不会直接影响客户端）。
 
-**六项校验** = verify（特性在位）/ 幂等（二次 `apply` 注入 0 处）/ replay（逐字节）/ 测试（上游 + fork 两套）/ mihomo `-t` / 文档行号。前五项是纯代码正确性，第六项是「文档有没有跟着代码漂」——它必须放在同步流程内部，因为 `GITHUB_TOKEN` 的 push 不会触发 `fork-ci`（见「部署与 CI」）。
+**七项校验** = verify（特性在位）/ 幂等（二次 `apply` 注入 0 处）/ replay（逐字节）/ Meow-RS 生成物与方言 / 测试（上游 + fork 两套）/ mihomo `-t` / 文档行号。前六项是纯代码与产物正确性，最后一项是「文档有没有跟着代码漂」——它必须放在同步流程内部，因为 `GITHUB_TOKEN` 的 push 不会触发 `fork-ci`（见「部署与 CI」）。
 
 内核校验用 `Tools/gen-config.js` 生成六份动态产物，连同两个静态 YAML 一起交给 mihomo `-t`（共八份）：`full`（全量开 `VG`）、`full-noVG`（全量默认，`VG` 关——最常用的形态，早期漏了这条等于默认路径没进过内核）、`full-minimal`（`极简国内外分流模式` + `VG`，验解构默认值兜底；选项键必须与脚本里 `ruleOptionsEnable` 的字段名逐字一致）、`full-chain`（`VG` + `链式代理`，并用第 4 个参数注入自定义节点与 🏠/优选 节点，验两套特性共存）、`lite`（精简版默认）、`lite-chain`（精简版 + `链式代理`，链式是两版共有的上游功能，只验全量版容易漏掉精简版）。第 4 个参数支持 `{custom:[...],subscription:[...]}`：前者写进脚本的 `customizeProxies`，后者追加进订阅节点——链式代理在没有自定义节点时会直接抛错，VG 三组也要订阅里真有对应节点才会生成，没有这个入口这两条路径永远进不了内核校验。产物直接输出 JSON —— JSON 是 YAML 1.2 子集，mihomo 可直接解析，所以不需要引入 YAML 依赖。内核版本固定 `1.19.33` 并缓存。这一步补的是「单元测试全绿但配置非法」的盲区：测试验的是逻辑，验不了内核认不认。
 
@@ -144,7 +144,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 | 级别 | 条件 | 动作 |
 | --- | --- | --- |
-| L0 直合 | `git merge` 无冲突 | 直接注入 + 六项校验 |
+| L0 直合 | `git merge` 无冲突 | 直接注入 + 七项校验 |
 | L1 重建 | 冲突**只在** 4 个派生目标上（`Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`） | `merge --abort` → `git merge -X theirs` → `apply` 重新注入。**前置条件：预检 `replay` 通过**（否则说明 main 有未声明漂移，重建会丢代码，此时直接失败转人工） |
 | L2 人工 | 冲突含其他文件，或任一补丁 anchor 失败 | 中止，main 不动，开 issue |
 
@@ -152,7 +152,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 **告警有三路**：① 开 issue（label `upstream-sync-failed`，已有 open issue 则追加评论），正文含运行链接、排查顺序与回滚命令；② Telegram 推送（需 secrets `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`，未配置时静默跳过）；③ GitHub 运行失败邮件。任一通道自身失败只打 warning，不会盖掉原始错误。
 
-**推送前会对齐远程**：校验期间若有其他 workflow（如 `format_and_test` 的自动格式化）或人工提交推进了 main，直接 push 会因非快进失败。workflow 改为失败后 `fetch` + `merge` 再推，最多 3 次，且对齐后**重跑** verify / replay / 测试 / 文档行号，避免推出没验过的组合（行号若被远程提交改动，修正会作为一条 `docs:` 提交一起推上去）。
+**推送前会对齐远程**：校验期间若有其他 workflow（如 `format_and_test` 的自动格式化）或人工提交推进了 main，直接 push 会因非快进失败。workflow 改为失败后 `fetch` + `merge` 再推，最多 3 次，且对齐后**重跑** verify / replay / Meow-RS 生成与方言 / 测试 / 文档行号，避免推出没验过的组合（行号若被远程提交改动，修正会作为一条 `docs:` 提交一起推上去）。
 
 **演练真推（零变更）**：上游没有新提交时想验证推送段，可造一个「main + 空提交」的临时分支当模拟上游，再手动 `workflow_dispatch` 真跑：
 
@@ -165,7 +165,7 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
   -f ref=origin/test/upstream-sim -f dry_run=false
 ```
 
-`AHEAD=1` 能过 gate，合并 → 注入 → 六项校验 → commit → push 全部真实执行，但产物与 main 逐字节相同，raw URL 客户端无感知。确认零变更的方式：`git diff --stat <基线tag> origin/main` 应输出为空。演练完记得删掉远程与本地 `test/upstream-sim`。
+`AHEAD=1` 能过 gate，合并 → 注入 → 七项校验 → commit → push 全部真实执行，但产物与 main 逐字节相同，raw URL 客户端无感知。确认零变更的方式：`git diff --stat <基线tag> origin/main` 应输出为空。演练完记得删掉远程与本地 `test/upstream-sim`。
 
 2026-11-01 用此法完成首推演练：运行 `41257242980`，L0 直合、注入 0 处/跳过 48 处、238 项测试全过、mihomo `-t` 四份全过，`efbf2e9..60fcf9b main -> main` **第 1 次推送即成功**（未走非快进重试）。代价是 main 多两个提交（空提交 + merge commit），文件不变。
 
