@@ -76,16 +76,18 @@ jobs:
       # 所以这里真要起一次进程。版本与 sha256 固定，升级内核时先手动跑通再改这里。
       - name: download meow kernel
         run: |
-          VER=0.29.0
-          SHA=688778d86557b71e952812644e092c91b8e5f3ed1ac98a0dbb097bfb6023f328
+          VER=0.30.0
+          SHA=026b29702521b0c168a579de2822bb0106c726355e926612b31da5fd5759e39f
           URL=https://github.com/meow-rs/meow-rs/releases/download/v${VER}/meow-v${VER}-x86_64-unknown-linux-gnu.tar.gz
           curl -fsSL -o /tmp/meow.tar.gz "$URL"
           echo "${SHA}  /tmp/meow.tar.gz" | sha256sum -c -
           mkdir -p /tmp/meow-bin && tar xzf /tmp/meow.tar.gz -C /tmp/meow-bin --strip-components=1
           /tmp/meow-bin/meow -v
 
+      # 夹具节点都是 example.com 假地址，规则集下载会全部超时重试；v0.30.0 实测要 ~180s
+      # 才监听控制器（0.29.0 只要 15s），所以这里把启动上限放到 300s。
       - name: verify meow kernel accepts the config
-        run: MEOW_BIN=/tmp/meow-bin/meow node Tools/meow-verify.js /tmp/meow.json
+        run: MEOW_BIN=/tmp/meow-bin/meow MEOW_BOOT_TIMEOUT_MS=300000 node Tools/meow-verify.js /tmp/meow.json
 
       # 两个入口都要跑：上游套件 + fork 套件（fork 用例不再挂在上游的 run-tests.js 里）
       - name: run upstream tests

@@ -256,7 +256,7 @@ const MEOW_FEATURES = [
   },
   {
     id: 'meow-proxy-type-filter',
-    title: '剔除 meow 不支持的协议类型',
+    title: '剔除 meow 不支持的协议类型与 trojan+ws 节点',
     only: 'meow',
     patches: [
       {
@@ -293,6 +293,8 @@ const MEOW_FEATURES = [
           "    const type = String(proxy.type ?? '').toLowerCase();",
           "    if (type === 'direct' || type === 'reject' || type === 'rematch') return false;",
           '    if (meowUnsupportedProxyTypes.has(type)) return false;',
+          '    // meow 的 trojan 适配器只有 TLS+TCP：带 ws 的 trojan 下发后必然连不上（实证 #19）',
+          "    if (type === 'trojan' && String(proxy.network ?? '').toLowerCase() === 'ws') return false;",
         ].join('\n'),
       },
     ],
@@ -421,6 +423,78 @@ const MEOW_FEATURES = [
           "    if (group.type === 'select') delete group.url;",
           '  }',
         ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'meow-unsupported-fields-strip',
+    title: '删掉 meow 静默忽略的字段（减少告警噪音）',
+    only: 'meow',
+    patches: [
+      {
+        id: 'meow-node-legacy-fields',
+        why:
+          'VLESS 的 alterId / cipher 是 mihomo 遗留字段，meow 的 VLESS 键表里没有（实证 #20），' +
+          '保留只会让每个节点刷一条 unknown keys 告警；两者对 meow 都无意义',
+        marker: /delete proxy\['alterId'\];/,
+        op: 'insertAfter',
+        anchor:
+          'const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, normalizedProxyNames));',
+        text: [
+          '',
+          '  // meow 的 VLESS 不认 alterId / cipher：删掉，少一份告警噪音',
+          '  for (const proxy of filteredProxies) {',
+          "    if (String(proxy.type ?? '').toLowerCase() !== 'vless') continue;",
+          "    delete proxy['alterId'];",
+          "    delete proxy['cipher'];",
+          '  }',
+        ].join('\n'),
+      },
+      {
+        id: 'meow-group-tuning-fields',
+        why:
+          '策略组的 timeout / max-failed-times / empty-fallback / default-selected 在 meow 里都不被读取' +
+          '（实证 #20：timeout 归入 unsupported、其余进入 unknown keys），每个组都刷数条告警；' +
+          '空组兜底已由 pruneUnavailableGroups 在产物上落实，删字段不改变行为',
+        marker: /delete group\['empty-fallback'\];/,
+        op: 'insertAfter',
+        anchor: 'pruneUnavailableGroups(newConfig);',
+        text: [
+          '',
+          '  // meow 不读这些组级调参：删掉（空组兜底已在 pruneUnavailableGroups 里做过）',
+          "  for (const group of newConfig['proxy-groups'] ?? []) {",
+          "    delete group['timeout'];",
+          "    delete group['max-failed-times'];",
+          "    delete group['empty-fallback'];",
+          "    delete group['default-selected'];",
+          '  }',
+        ].join('\n'),
+      },
+      {
+        id: 'meow-dns-unsupported-keys',
+        why:
+          'dns 的 cache-algorithm / ipv6 在 meow 里不被识别（实证 #20）。ipv6 的开关由顶层 ipv6 决定，' +
+          'cache-algorithm 只影响缓存实现，删掉后内核用默认值，行为与「照写但被忽略」等价',
+        marker: /delete newConfig\['dns'\]\['cache-algorithm'\];/,
+        op: 'insertAfter',
+        anchor: "newConfig['dns'] = dns;",
+        text: [
+          '',
+          '  // meow 不认 dns.cache-algorithm / dns.ipv6（顶层 ipv6 才是开关）',
+          "  delete newConfig['dns']['cache-algorithm'];",
+          "  delete newConfig['dns']['ipv6'];",
+        ].join('\n'),
+      },
+      {
+        id: 'meow-tun-dns-hijack',
+        why:
+          'meow 只劫持 UDP/53，dns-hijack 里的 tcp://any:53 会被忽略并告警（实证 #20）；' +
+          '摘掉这一项，保留 any:53，实际劫持行为不变',
+        marker: /'dns-hijack': \['any:53'\],/,
+        op: 'replace',
+        anchor: "'dns-hijack': ['any:53', 'tcp://any:53'],",
+        // substring 锚点只换片段、保留原缩进；这里用的是整行锚点，缩进必须写进 text
+        text: "    'dns-hijack': ['any:53'],",
       },
     ],
   },

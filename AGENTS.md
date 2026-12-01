@@ -176,7 +176,7 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 ## 改这个项目时的坑
 
 - **meow 不执行 JS 覆写脚本**：二进制里没有 QJS/Boa/JavaScriptCore，官方客户端只支持 YAML 订阅/编辑/导入。把 `meowScript.js` 直接"导入 Meow"是无效操作，必须先经脚本模式客户端或 `meow-emit.js` 变成 YAML。
-- **`meow -t` 不可信**：它走 offline validation，`nameserver-policy` 这类致命项检不出来（实测 `-t` 通过、`meow -f` 启动即退）。校验必须用 `Tools/meow-verify.js` 真启动。
+- **`meow -t` 不可信**：它走 offline validation，`nameserver-policy` 这类致命项检不出来（实测 `-t` 通过、`meow -f` 启动即退）。校验必须用 `Tools/meow-verify.js` 真启动（启动超时默认 300s：真实订阅 ~28s，而测试夹具的假节点会让 46 个 rule-provider 全部超时重试、v0.30.0 实测要 ~180s，别改回 20s）。
 - **悬空引用静默跳过**：规则 target 指向不存在的策略组时，meow 只打一行 WARN 就继续匹配下一条，`-t` 也过。所以生成端要保证引用自洽（`pruneUnavailableGroups`），
   并靠 `meow-emit.js` 的第 10 条断言兜住。
 - **`.mrs` 规则集 meow 原生支持**，不要为它换成 yaml/list；`path-in-bundle` 被静默忽略，可以留着。
@@ -185,6 +185,9 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 - **select 组不要带 `url`**：meow 会为每条 select 组刷 `select: 'url' is not used`，本仓库产物已在生成期摘掉（`groupBaseOption` 模板带着它）。
 - **校验用 `strict: true`**：官方 `docs/config-validation.md` 规定 `strict` 把「操作者写的缺陷」（proxies/groups/rules 条目、provider 定义）从 warn-and-skip 升为硬错误；`meow-verify.js` 已用 strict 做离线预检，并比对告警白名单，清单外类别即失败。
 - **协议白名单**：SS / VMess / VLESS / Trojan / Hysteria2 / Snell / AnyTLS / HTTP / SOCKS5 / DIRECT 可用；openvpn / ssr / hysteria(1) / tuic / wireguard / ssh / masque / tailscale / zerotier / mieru / sudoku 不支持（`meowScript.js` 已提前剔除）。
+- **meow 的 trojan 只有 TLS+TCP，trojan+ws 必须剔除**：`crates/meow-config/src/validation.rs` 的 `TROJAN_NODE_KEYS` 只有 server/port/password/sni/skip-cert-verify/udp/smux/mux，`network`/`ws-opts` 被静默丢弃后按纯 TLS 直连 443，服务端回明文 400。实测同一份订阅 73 个 trojan+ws 在 meow 全挂、在 mihomo 59 个正常。**别指望转成 VLESS 救回来**：凭据不同（password vs uuid）。meow 的 ws 传输只挂在 VLESS / VMess 上。
+- **meow 静默忽略的字段已在生成期删掉**（`meow-unsupported-fields-strip`）：VLESS 的 `alterId`/`cipher`、组级 `timeout`/`max-failed-times`/`empty-fallback`/`default-selected`、`dns.cache-algorithm`/`dns.ipv6`、`tun.dns-hijack` 的 `tcp://any:53`。**别顺手删 `hidden`/`exclude-type`/`tolerance`/`lazy`/`interval`**——那些 meow 是认的。改 `groupBaseOption` 或 `dns` 模板时只动 mihomo 版语义，meow 侧靠补丁收口。
+- **启动耗时分两档，别按短的设超时**：真实订阅（可达节点）在 v0.30.0 macOS 上 ~28s 就监听控制器；但**测试夹具的 example.com 假节点会让 46 个 rule-provider 全部超时重试，实测 ~180s**（同一份夹具在 0.29.0 只要 15s——这是 0.30 的行为变化，不是配置错误）。`Tools/meow-verify.js` 的 `BOOT_TIMEOUT_MS` 默认 300s、CI 显式传 300000，都别改回 20s。
 
 - **图标基址两版都指向上游，规则源基址也指上游**：`const iconBaseUrl` 始终跟随上游，现为 `fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/`（2026-11-06 前是 `cdn.jsdmirror.com`，随上游 `feb68ce` 一起换的）——曾有过一条 `brand-icons` 补丁把它改指本仓库 `@stable`（图标自持），已按需求删除，别再加回来。仓库内 `Icons/svg`（40 个）与 `Icons/png`（40 个）与上游**逐字节相同**、脚本不再引用；**但不要删**，上游同路径有这些文件，删掉会在每次合并上游时制造 modify/delete 冲突。规则源基址由 `const ruleSetBaseUrl` 给出（两版同值 `appshubcc/bett-rules@meta/geo/`），同样是上游的。
 - **完整版 / lite 版是两份脚本**：`Script/mihomoScript.js` 与 `Script/Script.js`，各有自己的 `function main(config)`。改一处必须同步改另一处，否则两版行为分叉。

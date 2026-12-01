@@ -69,7 +69,7 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
 
 FlClash 新版已切换为 Concord 内核，Concord 不读取的参数已从 concord 版本中移除。导入步骤、可配置项以及与 mihomo 的行为差异，见 **[FlClash（Concord 内核）使用说明](/Docs/FlClashConcord.md)**。
 
-Meow 的内核（meow-rs）**不执行 JS 覆写脚本**，只能导入 YAML：请把 `meowScript.js` 交给支持脚本模式的客户端（如 SubStore、Clash Party 的覆写功能），或用 `node Tools/meow-emit.js` 把订阅洗成 YAML 后再导入 Meow。meow 版会剔除 openvpn 等不支持的节点、删除 QUIC 屏蔽规则，差异见 **[Meow-RS 使用说明](/Docs/MeowRS.md)**。
+Meow 的内核（meow-rs）**不执行 JS 覆写脚本**，只能导入 YAML：请把 `meowScript.js` 交给支持脚本模式的客户端（如 SubStore、Clash Party 的覆写功能），或用 `node Tools/meow-emit.js` 把订阅洗成 YAML 后再导入 Meow。meow 版会剔除 openvpn 等不支持的节点与 trojan+ws 节点（meow 的 trojan 只有 TLS+TCP，这类节点下发后必然连不上）、删除 QUIC 屏蔽规则，差异见 **[Meow-RS 使用说明](/Docs/MeowRS.md)**。
 
 ---
 

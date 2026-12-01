@@ -79,6 +79,89 @@ function runMeowTests(h, api, ctx = {}) {
     h.assert(nested.length === 0, `仍有 ${nested.length} 条`);
   });
 
+  h.section('meow 版 · trojan+ws 与静默忽略字段');
+
+  // meow v0.30.0 的 TROJAN_NODE_KEYS 不含 network/ws-opts（源码 validation.rs），
+  // 带 ws 的 trojan 会被当成纯 TLS trojan 连接，实测 73/73 全失败、mihomo 侧同节点 59/73 正常。
+  const withTrojanWs = build({
+    proxies: [
+      ...fx.typicalSubscription().proxies,
+      {
+        name: '🇺🇸 美国-TROJAN-WS-01',
+        type: 'trojan',
+        server: 'tw.example.com',
+        port: 443,
+        password: 'x',
+        sni: 'tw.example.com',
+        network: 'ws',
+        'ws-opts': { path: '/answer', headers: { Host: 'tw.example.com' } },
+      },
+      {
+        name: '🇺🇸 美国-TROJAN-TCP-01',
+        type: 'trojan',
+        server: 'tt.example.com',
+        port: 443,
+        password: 'x',
+        sni: 'tt.example.com',
+      },
+    ],
+  });
+
+  h.test('trojan+ws 节点在脚本侧被剔除（meow 的 trojan 只有 TLS+TCP）', () => {
+    const left = (withTrojanWs.proxies || []).filter((p) => p.type === 'trojan' && p.network === 'ws');
+    h.assert(left.length === 0, `仍有 ${left.length} 个 trojan+ws 节点`);
+    h.assert(!(withTrojanWs.proxies || []).some((p) => p.name === '🇺🇸 美国-TROJAN-WS-01'), 'WS 节点未被剔除');
+  });
+
+  h.test('纯 TCP 的 trojan 节点不受影响', () => {
+    const tcp = (withTrojanWs.proxies || []).find((p) => p.name === '🇺🇸 美国-TROJAN-TCP-01');
+    h.assert(tcp, 'trojan+TCP 节点不应被误删');
+  });
+
+  h.test('剔除 trojan+ws 后仍无空策略组、引用仍完整', () => {
+    const groups = withTrojanWs['proxy-groups'] || [];
+    const empty = groups.filter((g) => (g.proxies || []).length === 0).map((g) => g.name);
+    h.assert(empty.length === 0, `空组：${empty.join(', ')}`);
+    const known = new Set([
+      ...groups.map((g) => g.name),
+      ...(withTrojanWs.proxies || []).map((p) => p.name),
+      'DIRECT',
+      'REJECT',
+      'REJECT-DROP',
+      'PASS',
+      'GLOBAL',
+      'COMPATIBLE',
+    ]);
+    for (const g of groups) {
+      for (const m of g.proxies || []) h.assert(known.has(m), `组 ${g.name} 引用了不存在的 ${m}`);
+    }
+  });
+
+  h.test('VLESS 的 alterId / cipher 被删除（meow 键表里没有这两个）', () => {
+    const vless = (base.proxies || []).filter((p) => String(p.type).toLowerCase() === 'vless');
+    const bad = vless.filter((p) => 'alterId' in p || 'cipher' in p);
+    h.assert(bad.length === 0, `仍有 ${bad.length} 个 VLESS 节点带遗留字段`);
+  });
+
+  h.test('策略组不残留 timeout / max-failed-times / empty-fallback / default-selected', () => {
+    const keys = ['timeout', 'max-failed-times', 'empty-fallback', 'default-selected'];
+    const bad = [];
+    for (const g of base['proxy-groups'] || []) {
+      for (const k of keys) if (k in g) bad.push(`${g.name}.${k}`);
+    }
+    h.assert(bad.length === 0, `残留：${bad.slice(0, 6).join(', ')}`);
+  });
+
+  h.test('dns 不含 cache-algorithm / ipv6（meow 只认顶层 ipv6）', () => {
+    h.assert(!('cache-algorithm' in base.dns), 'dns.cache-algorithm 仍存在');
+    h.assert(!('ipv6' in base.dns), 'dns.ipv6 仍存在');
+    h.assertEqual(base.ipv6, true, '顶层 ipv6 应保留');
+  });
+
+  h.test('tun.dns-hijack 只保留 any:53（meow 只劫持 UDP/53）', () => {
+    h.assertDeep(base.tun['dns-hijack'], ['any:53'], 'dns-hijack 未收窄');
+  });
+
   h.section('meow 版 · 节点过滤与引用完整性');
 
   // 夹具追加 meow 不支持的协议类型：openvpn（实测整类不支持）

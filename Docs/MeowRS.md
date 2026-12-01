@@ -49,22 +49,25 @@ MEOW_BIN=/path/to/meow node Tools/meow-verify.js /tmp/meow.json
 
 meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生成**的（`Tools/lib/meow-manifest.js`），策略组、规则集、DNS 分流的整体结构完全一致，只改了 meow 不认的部分。
 
-| 被改动的写法                                                                  | 原因                                                             | 你会感知到什么                                                            |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `default-nameserver` / `proxy-server-nameserver` 去掉 `#DIRECT`               | meow 明确禁止这两个列表带代理标签，命中则**整份配置拒绝加载**    | 无感知（这些 DNS 本来就是直连）                                           |
-| 加密 DNS 的出口标签 `#默认代理` → `?proxy=默认代理`                           | meow 把 `#` 当 SNI，不当作出口                                   | 境外 DNS 仍走代理；不改会静默退化成直连解析                               |
-| `nameserver-policy` 的 `system` → `223.5.5.5` / `119.29.29.29`                | meow 不认 `system`，且**启动即退出**（`-t` 还检不出来）          | 内网域名改由公共 DNS 解析，需要内网解析的用户请自行补 `nameserver-policy` |
-| 删除 QUIC 屏蔽规则                                                            | meow 不支持在逻辑规则里嵌 `RULE-SET`，`SUB-RULE` 也不能替代      | **非国内 QUIC 不再被拦截**，YouTube 等可能走 UDP 443 而不是 TCP           |
-| 负载均衡策略 `sticky-sessions` → `consistent-hashing`                         | meow 只认 `round-robin` / `consistent-hashing`，否则整个组被丢弃 | `负载均衡` 组保留，但"同一目标固定同一节点"的粘性弱一些                   |
-| 删除 `tun.stack` / `auto-redirect` / `strict-route` / `auto-detect-interface` | meow 不读取，只会告警                                            | TUN 行为由内核固定，macOS 上不再有 pf 自动重定向                          |
-| `keep-alive-interval` → `tcp-keepalive-interval`                              | meow 只认新键名                                                  | 保活真正生效                                                              |
-| 剔除 `openvpn` 等不被支持的节点                                               | meow 不支持这些协议，节点会被内核逐个丢弃                        | `VG家宽` / `🏠 家宽自动` 组在没有可用家宽节点时不会出现                   |
+| 被改动的写法                                                                                                                                                   | 原因                                                                               | 你会感知到什么                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `default-nameserver` / `proxy-server-nameserver` 去掉 `#DIRECT`                                                                                                | meow 明确禁止这两个列表带代理标签，命中则**整份配置拒绝加载**                      | 无感知（这些 DNS 本来就是直连）                                           |
+| 加密 DNS 的出口标签 `#默认代理` → `?proxy=默认代理`                                                                                                            | meow 把 `#` 当 SNI，不当作出口                                                     | 境外 DNS 仍走代理；不改会静默退化成直连解析                               |
+| `nameserver-policy` 的 `system` → `223.5.5.5` / `119.29.29.29`                                                                                                 | meow 不认 `system`，且**启动即退出**（`-t` 还检不出来）                            | 内网域名改由公共 DNS 解析，需要内网解析的用户请自行补 `nameserver-policy` |
+| 删除 QUIC 屏蔽规则                                                                                                                                             | meow 不支持在逻辑规则里嵌 `RULE-SET`，`SUB-RULE` 也不能替代                        | **非国内 QUIC 不再被拦截**，YouTube 等可能走 UDP 443 而不是 TCP           |
+| 负载均衡策略 `sticky-sessions` → `consistent-hashing`                                                                                                          | meow 只认 `round-robin` / `consistent-hashing`，否则整个组被丢弃                   | `负载均衡` 组保留，但"同一目标固定同一节点"的粘性弱一些                   |
+| 删除 `tun.stack` / `auto-redirect` / `strict-route` / `auto-detect-interface`                                                                                  | meow 不读取，只会告警                                                              | TUN 行为由内核固定，macOS 上不再有 pf 自动重定向                          |
+| `keep-alive-interval` → `tcp-keepalive-interval`                                                                                                               | meow 只认新键名                                                                    | 保活真正生效                                                              |
+| 剔除 `openvpn` 等不被支持的节点                                                                                                                                | meow 不支持这些协议，节点会被内核逐个丢弃                                          | `VG家宽` / `🏠 家宽自动` 组在没有可用家宽节点时不会出现                   |
+| 剔除 `trojan` + `ws` 节点                                                                                                                                      | meow 的 trojan 只支持 TLS+TCP，`ws-opts` 被**静默丢弃**后按纯 TLS 直连，必然连不上 | 订阅里这类节点会消失（实测 73 个全废）；否则自动选组会先挑到死节点        |
+| 删除 `alterId`/`cipher`、组级 `timeout`/`max-failed-times`/`empty-fallback`/`default-selected`、`dns.cache-algorithm`/`dns.ipv6`、`tun.dns-hijack` 的 `tcp://` | 这些字段 meow 既不生效也不报错，只刷 `unknown keys` 告警                           | 无感知（本来就未生效），日志干净                                          |
 
 ## 用起来会不太一样的地方
 
 这些是 meow-rs 与 mihomo 的固有差异，和本仓库的配置无关，遇到时不必当成故障：
 
 - **不支持的节点会被丢弃**：`openvpn`、`ssr`、`hysteria`(v1)、`tuic`、`wireguard`、`ssh`、`masque`、`tailscale`、`zerotier`、`mieru`、`sudoku`。本仓库已在脚本侧提前剔除，所以「节点比 mihomo 版少」是预期行为。支持的协议为 SS / VMess / VLESS / Trojan / Hysteria2 / Snell / AnyTLS / HTTP / SOCKS5 / DIRECT。
+- **trojan + WebSocket 的节点会被丢弃**：meow 的 trojan 只实现 TLS+TCP，`ws-opts` 会被静默忽略、按纯 TLS 连接，服务端直接回 400，没有任何一条能通（实测同一份订阅 73 个全失败，mihomo 侧 59 个正常）。所以这类节点在脚本侧就剔除了——如果你的机场以 trojan+ws 为主，meow 下可用的节点会明显变少，这种情况请继续用 mihomo 内核。
 - **手机端协议面还需确认**：`meow-android` 的说明里只列了 Shadowsocks / Trojan / AnyTLS / Direct。若你的订阅以 VLESS 或 Hysteria2 为主，建议先在真机上验证再决定是否切换。
 - **`ws` 节点的 early data 被关掉**：meow 会把 early data 写进 `Sec-WebSocket-Protocol` 又按子协议规则校验，服务器不回就整条连接失败，所以 meow 版把所有 ws 节点的 `max-early-data` 置 0。代价是每个连接多一个往返，换连接可用。
 - **`hysteria2` + `ech-opts` 的节点会被丢弃**：meow 对这类节点不支持 ECH，其它协议的 ECH 仍可用。

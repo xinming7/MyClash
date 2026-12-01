@@ -26,7 +26,11 @@ const { spawn } = require('child_process');
 
 const DEFAULT_PORT = 17890;
 const DEFAULT_CTL = 19090;
-const BOOT_TIMEOUT_MS = 20000;
+// 冷启动要给规则集下载留时间，两档实测（v0.30.0，macOS arm64）：
+//  - 真实订阅（166 个可达节点）：~28s
+//  - 测试夹具（example.com 假地址，46 个规则集全部超时重试）：~180s
+// 默认取 300s 覆盖两者；可用 MEOW_BOOT_TIMEOUT_MS 覆盖。20s 会把「慢」误判成「配置有问题」。
+const BOOT_TIMEOUT_MS = Number(process.env.MEOW_BOOT_TIMEOUT_MS || 300000);
 
 function parseArgs(argv) {
   const opts = { _: [] };
@@ -93,6 +97,10 @@ const ALLOWED_WARNINGS = [
   'flow: xtls-rprx-vision applies to TCP only', // 节点自身 flow + udp 的固有差异
   'skip-cert-verify=true is ignored for Reality TLS',
   'skip-cert-verify=true: TLS certificate verification is disabled',
+  // 下面两类来自订阅节点自身的字段，不是产物写错（实证 #20/#21）。数字会被归一成 N，
+  // 所以匹配串只取不含数字的片段。
+  'path-in-bundle', // rule-provider 的 mihomo 专有键，meow 静默忽略
+  'runs BBR', // hysteria2 的 `up`：meow 固定 BBRv2，无 Brutal
 ];
 
 const ANSI = /\x1b\[[0-9;]*m/g;

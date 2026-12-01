@@ -953,6 +953,8 @@ function filterAndNormalizeProxies(config) {
     const type = String(proxy.type ?? '').toLowerCase();
     if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
     if (meowUnsupportedProxyTypes.has(type)) return false;
+    // meow 的 trojan 适配器只有 TLS+TCP：带 ws 的 trojan 下发后必然连不上（实证 #19）
+    if (type === 'trojan' && String(proxy.network ?? '').toLowerCase() === 'ws') return false;
 
     const matchableName = toMatchableName(proxy.name);
 
@@ -983,6 +985,13 @@ function filterAndNormalizeProxies(config) {
   const normalizedProxyNames = new Set(normalizedProxies.map((p) => p.name));
 
   const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, normalizedProxyNames));
+
+  // meow 的 VLESS 不认 alterId / cipher：删掉，少一份告警噪音
+  for (const proxy of filteredProxies) {
+    if (String(proxy.type ?? '').toLowerCase() !== 'vless') continue;
+    delete proxy['alterId'];
+    delete proxy['cipher'];
+  }
 
   // meow 的 ws 握手会把 early data 当子协议校验：关掉，否则服务器不回该头即失败
   for (const proxy of filteredProxies) {
@@ -2205,6 +2214,10 @@ function main(config) {
   const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies);
 
   newConfig['dns'] = dns;
+
+  // meow 不认 dns.cache-algorithm / dns.ipv6（顶层 ipv6 才是开关）
+  delete newConfig['dns']['cache-algorithm'];
+  delete newConfig['dns']['ipv6'];
   newConfig['hosts'] = hosts;
 
   newConfig['rules'] = [
@@ -2251,7 +2264,7 @@ function main(config) {
   newConfig['tun'] = {
     enable: true,
     'auto-route': true,
-    'dns-hijack': ['any:53', 'tcp://any:53'],
+    'dns-hijack': ['any:53'],
   };
 
   newConfig['proxies'] = [...mappedProxies, ...customProxies, ...directProxies];
@@ -2290,6 +2303,14 @@ function main(config) {
   };
 
   pruneUnavailableGroups(newConfig);
+
+  // meow 不读这些组级调参：删掉（空组兜底已在 pruneUnavailableGroups 里做过）
+  for (const group of newConfig['proxy-groups'] ?? []) {
+    delete group['timeout'];
+    delete group['max-failed-times'];
+    delete group['empty-fallback'];
+    delete group['default-selected'];
+  }
 
   // meow 的 select 组不读 url：摘掉，避免每轮重建刷告警
   for (const group of newConfig['proxy-groups'] ?? []) {
