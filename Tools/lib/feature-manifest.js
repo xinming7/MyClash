@@ -91,6 +91,52 @@ const FEATURES = [
     ],
   },
 
+  // 2026-11-30 提交 d181bb0「Disable load balancing and several services」直接手改了
+  // 派生目标 Script/mihomoScript.js（只动全量版）把这四个开关默认值改成 false，
+  // 却没写进清单，导致 replay 报「未声明的漂移」、scheduled upstream-sync 失败。
+  // 现把这四个默认值纳入清单：上游原版仍是 true，由补丁改成 fork 想要的 false。
+  // 精简版（Script.js）没有这四个开关，故 only: 'full'。上游若把任一开关删掉，
+  // 对应补丁会「锚点未找到」报错——届时按意图从本块删除该条即可。
+  {
+    id: 'toggles-default-off',
+    title: '精简策略组：负载均衡 / Meta / Line / Crypto 默认关闭（仅全量版）',
+    only: 'full',
+    patches: [
+      {
+        id: 'toggle-lb-off',
+        why: '本 fork 全量版默认不生成负载均衡组，减少无用策略组（精简版无此开关）',
+        marker: /负载均衡: false, \/\/ 是否启用负载均衡策略组/,
+        op: 'replace',
+        anchor: '  负载均衡: true, // 是否启用负载均衡策略组',
+        text: '  负载均衡: false, // 是否启用负载均衡策略组',
+      },
+      {
+        id: 'toggle-meta-off',
+        why: '本 fork 全量版默认关闭 Meta 分流组',
+        marker: /Meta: false, \/\/ Meta服务/,
+        op: 'replace',
+        anchor: '  Meta: true, // Meta服务',
+        text: '  Meta: false, // Meta服务',
+      },
+      {
+        id: 'toggle-line-off',
+        why: '本 fork 全量版默认关闭 Line 分流组',
+        marker: /Line: false, \/\/ Line通讯软件/,
+        op: 'replace',
+        anchor: '  Line: true, // Line通讯软件',
+        text: '  Line: false, // Line通讯软件',
+      },
+      {
+        id: 'toggle-crypto-off',
+        why: '本 fork 全量版默认关闭加密货币相关分流组',
+        marker: /Crypto: false, \/\/ 加密货币相关服务/,
+        op: 'replace',
+        anchor: '  Crypto: true, // 加密货币相关服务',
+        text: '  Crypto: false, // 加密货币相关服务',
+      },
+    ],
+  },
+
   // 锚点仍绑「代理IPV6优先」（上游长期稳定的一行），因此 VG 开关落在
   // 「代理IPV6优先 → VG → 链式代理」之间，与早期的「链式代理 → VG」顺序不同。
   // 这里刻意不锚 `链式代理:` 那一行：上游 2026-11 恢复链式代理时，同一行的注释文本
