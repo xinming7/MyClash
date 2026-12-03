@@ -7,7 +7,7 @@
       "why": "节点过滤里的 VG 门控（与 :1255 的判断结构相似，靠特征串区分）"
     },
     {
-      "ref": "Script/mihomoScript.js:1301",
+      "ref": "Script/mihomoScript.js:1297",
       "needle": "? ruleOptionsEnable.VG",
       "why": "分流组 includeAll 时的 VG 过滤；上游 2026-11-12 把 if/else 收成嵌套三元后，产物从 `groupProxies = ruleOptionsEnable.VG` 变成 `? ruleOptionsEnable.VG`"
     },
@@ -17,17 +17,17 @@
       "why": "默认代理组注入 vgCfGroupNames"
     },
     {
-      "ref": "Script/mihomoScript.js:1308",
+      "ref": "Script/mihomoScript.js:1304",
       "needle": "            ...vgCfGroupNames,\n            ...customGroupNames,\n            ...baseGroupNames,\n            ...groupNamesOfSelect,\n            ...(addAllNodesToServiceGroupsEnabled ? allProxiesNames : []),",
       "why": "分流组注入 vgCfGroupNames；跨行特征串用于消歧。上游 2026-11-12 合并两种分流组写法后，原来 :1264/:1272 两条引用合成这一条"
     },
     {
-      "ref": "Script/mihomoScript.js:1334",
+      "ref": "Script/mihomoScript.js:1330",
       "needle": "proxies: ['默认代理', ...vgCfGroupNames, '直连', ...groupNamesOfSelect]",
       "why": "漏网之鱼注入 vgCfGroupNames"
     },
     {
-      "ref": "Script/mihomoScript.js:1351",
+      "ref": "Script/mihomoScript.js:1347",
       "needle": "      ...vgCfGroupNames,\n      ...customGroupNames,\n      ...(chainGroup ? [chainGroup.name] : []),",
       "why": "GLOBAL 注入 vgCfGroupNames；跨行特征串用于消歧"
     }
