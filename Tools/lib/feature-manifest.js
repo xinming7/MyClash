@@ -61,22 +61,6 @@ const FEATURES = [
   },
 
   {
-    id: 'rate-default-off',
-    title: '「生成高低倍率组」默认关闭（仅全量版）',
-    only: 'full',
-    patches: [
-      {
-        id: 'rate-default-off',
-        why: '上游默认开启倍率组，本 fork 全量版改为默认关闭以精简策略组（精简版保持上游默认）',
-        marker: /生成高低倍率组: false,/,
-        op: 'replace',
-        anchor: '  生成高低倍率组: true, // 是否生成低倍率/高倍率策略组',
-        text: '  生成高低倍率组: false, // 是否生成低倍率/高倍率策略组（本 fork 默认关闭）',
-      },
-    ],
-  },
-
-  {
     id: 'quic-default-on',
     title: '「屏蔽代理QUIC流量」默认开启（两版）',
     patches: [
