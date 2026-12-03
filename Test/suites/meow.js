@@ -49,6 +49,15 @@ function runMeowTests(h, api, ctx = {}) {
     }
   });
 
+  h.test(
+    'proxy-server-nameserver-policy 被生成期删除（meow 会按 nameserver-policy 解析，DoH 解析不到即 Class A 致命）',
+    () => {
+      // 上游 2026-11 新增的节点域名路由表：夹具里的 +.example.com → other-dns.com 在 meow 0.30 启动时
+      // 解析不到地址，被判 Class A 直接退出。meow 版在生成期删除该键（meow-dns-strip-proxy-server-policy）。
+      h.assert(!('proxy-server-nameserver-policy' in base.dns), '仍残留 proxy-server-nameserver-policy');
+    },
+  );
+
   h.section('meow 版 · 顶层与策略组方言');
 
   h.test('负载均衡策略是内核支持的两种之一', () => {

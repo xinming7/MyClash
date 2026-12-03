@@ -2349,6 +2349,10 @@ function main(config) {
 
   newConfig['dns'] = dns;
 
+  // meow 0.30 把 proxy-server-nameserver-policy 当 nameserver-policy 解析，DoH 解析不到地址即 Class A 致命；
+  // 这张表只对 mihomo 有意义，meow 版直接删除（见 Docs/MeowRS.md）
+  delete newConfig['dns']['proxy-server-nameserver-policy'];
+
   // meow 不认 dns.cache-algorithm / dns.ipv6（顶层 ipv6 才是开关）
   delete newConfig['dns']['cache-algorithm'];
   delete newConfig['dns']['ipv6'];

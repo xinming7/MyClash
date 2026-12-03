@@ -61,6 +61,7 @@ meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生
 | 剔除 `openvpn` 等不被支持的节点                                                                                                                                | meow 不支持这些协议，节点会被内核逐个丢弃                                          | `VG家宽` / `🏠 家宽自动` 组在没有可用家宽节点时不会出现                   |
 | 剔除 `trojan` + `ws` 节点                                                                                                                                      | meow 的 trojan 只支持 TLS+TCP，`ws-opts` 被**静默丢弃**后按纯 TLS 直连，必然连不上 | 订阅里这类节点会消失（实测 73 个全废）；否则自动选组会先挑到死节点        |
 | 删除 `alterId`/`cipher`、组级 `timeout`/`max-failed-times`/`empty-fallback`/`default-selected`、`dns.cache-algorithm`/`dns.ipv6`、`tun.dns-hijack` 的 `tcp://` | 这些字段 meow 既不生效也不报错，只刷 `unknown keys` 告警                           | 无感知（本来就未生效），日志干净                                          |
+| 删除 `proxy-server-nameserver-policy`                                                                                                                         | meow 0.30 会把它当成 `nameserver-policy` 解析；条目里的加密 DNS 启动时解析不到地址就判 **Class A 直接退出** | 无感知（这是 mihomo 才用的节点域名 DNS 路由表，meow 不靠它解析节点） |
 
 ## 用起来会不太一样的地方
 

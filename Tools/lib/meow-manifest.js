@@ -496,6 +496,23 @@ const MEOW_FEATURES = [
         // substring 锚点只换片段、保留原缩进；这里用的是整行锚点，缩进必须写进 text
         text: "    'dns-hijack': ['any:53'],",
       },
+      {
+        id: 'meow-dns-strip-proxy-server-policy',
+        why:
+          'proxy-server-nameserver-policy 是上游 2026-11 新增的「节点域名走哪个 DNS」路由表（mihomo 运行时用），' +
+          'meow 0.30 会把它当作 nameserver-policy 解析：条目里的加密 DNS 若无法在启动时静态解析出地址，' +
+          "就被判 Class A 致命错误（实测：'+.example.com' → https://other-dns.com 无解析 → 整份配置退出）。" +
+          'meow 用不到这张表做节点域名解析，直接删掉最安全',
+        marker: /delete newConfig\['dns'\]\['proxy-server-nameserver-policy'\];/,
+        op: 'insertAfter',
+        anchor: "  newConfig['dns'] = dns;",
+        text: [
+          '',
+          '  // meow 0.30 把 proxy-server-nameserver-policy 当 nameserver-policy 解析，DoH 解析不到地址即 Class A 致命；',
+          '  // 这张表只对 mihomo 有意义，meow 版直接删除（见 Docs/MeowRS.md）',
+          "  delete newConfig['dns']['proxy-server-nameserver-policy'];",
+        ].join('\n'),
+      },
     ],
   },
 ];

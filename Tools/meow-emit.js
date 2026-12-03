@@ -81,6 +81,14 @@ function assertMeow(cfg) {
     }
   }
 
+  // 4b. proxy-server-nameserver-policy 必须被生成期删掉：meow 0.30 会把它当 nameserver-policy 解析，
+  //     条目的加密 DNS 若启动时解析不到地址就判 Class A 致命（实测 +.example.com → other-dns.com）
+  if (Object.prototype.hasOwnProperty.call(dns, 'proxy-server-nameserver-policy')) {
+    problems.push(
+      'dns.proxy-server-nameserver-policy 应被生成期删除（meow 会按 nameserver-policy 解析并可能 Class A 致命）',
+    );
+  }
+
   // 5. 负载均衡策略只认 round-robin / consistent-hashing
   for (const g of groups) {
     if (g.type !== 'load-balance' || !g.strategy) continue;

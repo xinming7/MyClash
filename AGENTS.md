@@ -46,9 +46,9 @@
 
 ## Meow-RS 变体（`Script/meowScript.js`）
 
-`meow-rs` 是 mihomo 的 Rust 重写内核。它有 3 处硬性方言（DNS 段的两处代理标签、`nameserver-policy` 的 `system`）会让**整份配置被拒绝**，另有若干写法被静默忽略。因此本 fork 额外维护一份 meow 版脚本。
+`meow-rs` 是 mihomo 的 Rust 重写内核。它有 4 处硬性方言会让**整份配置被拒绝**：DNS 段的 `default-nameserver`/`proxy-server-nameserver` 两处代理标签、`nameserver-policy` 的 `system`、以及 `proxy-server-nameserver-policy`（0.30 会把它当 `nameserver-policy` 解析，条目里 DoH 启动时解析不到地址即 Class A 退出）；另有若干写法被静默忽略。因此本 fork 额外维护一份 meow 版脚本。
 
-- **它是生成物，不要手改**：`Tools/build-meow.js` 读 `Script/mihomoScript.js`，按 `Tools/lib/meow-manifest.js` 的 13 条补丁（8 方言 + 5 结构）生成 `Script/meowScript.js`。`upstream-sync` 会在 replay 后自动重跑生成，并用 `build-meow --check` + `meow-emit.js` 校验生成物；手工同步时也要执行同一顺序。
+- **它是生成物，不要手改**：`Tools/build-meow.js` 读 `Script/mihomoScript.js`，按 `Tools/lib/meow-manifest.js` 的 `MEOW_FEATURES` 补丁清单生成 `Script/meowScript.js`（`build-meow` 会打印注入数）。`upstream-sync` 会在 replay 后自动重跑生成，并用 `build-meow --check` + `meow-emit.js` 校验生成物；手工同步时也要执行同一顺序。
 - **不进 `sync-upstream` 的派生体系**：不在 `DEFAULT_FILES` 里；`patch-engine.flavorOf()` 白名单没有它（故意如此，误用会直接报"无法识别的目标文件"，避免半注入）。`MEOW_FEATURES` 全部标 `only: 'meow'`，与 `FEATURES` 互不串门。
 - **`Script/mihomoScript.js` 一行不改**：方言差异不通过运行时开关实现，避免 mihomo 用户承担回归风险。
 - 改动前先读 `Docs/MeowRS适配方案.md`（逐项原因与实测依据）与 `Docs/MeowRS.md`（给用户的差异说明）。
@@ -186,7 +186,7 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 - **校验用 `strict: true`**：官方 `docs/config-validation.md` 规定 `strict` 把「操作者写的缺陷」（proxies/groups/rules 条目、provider 定义）从 warn-and-skip 升为硬错误；`meow-verify.js` 已用 strict 做离线预检，并比对告警白名单，清单外类别即失败。
 - **协议白名单**：SS / VMess / VLESS / Trojan / Hysteria2 / Snell / AnyTLS / HTTP / SOCKS5 / DIRECT 可用；openvpn / ssr / hysteria(1) / tuic / wireguard / ssh / masque / tailscale / zerotier / mieru / sudoku 不支持（`meowScript.js` 已提前剔除）。
 - **meow 的 trojan 只有 TLS+TCP，trojan+ws 必须剔除**：`crates/meow-config/src/validation.rs` 的 `TROJAN_NODE_KEYS` 只有 server/port/password/sni/skip-cert-verify/udp/smux/mux，`network`/`ws-opts` 被静默丢弃后按纯 TLS 直连 443，服务端回明文 400。实测同一份订阅 73 个 trojan+ws 在 meow 全挂、在 mihomo 59 个正常。**别指望转成 VLESS 救回来**：凭据不同（password vs uuid）。meow 的 ws 传输只挂在 VLESS / VMess 上。
-- **meow 静默忽略的字段已在生成期删掉**（`meow-unsupported-fields-strip`）：VLESS 的 `alterId`/`cipher`、组级 `timeout`/`max-failed-times`/`empty-fallback`/`default-selected`、`dns.cache-algorithm`/`dns.ipv6`、`tun.dns-hijack` 的 `tcp://any:53`。**别顺手删 `hidden`/`exclude-type`/`tolerance`/`lazy`/`interval`**——那些 meow 是认的。改 `groupBaseOption` 或 `dns` 模板时只动 mihomo 版语义，meow 侧靠补丁收口。
+- **meow 静默忽略的字段已在生成期删掉**（`meow-unsupported-fields-strip`）：VLESS 的 `alterId`/`cipher`、组级 `timeout`/`max-failed-times`/`empty-fallback`/`default-selected`、`dns.cache-algorithm`/`dns.ipv6`、`tun.dns-hijack` 的 `tcp://any:53`。**另有 `dns.proxy-server-nameserver-policy` 也在生成期删除**（补丁 `meow-dns-strip-proxy-server-policy`）：meow 0.30 会把它当 `nameserver-policy` 解析，条目里的 DoH 启动时解析不到地址即 Class A 致命（上游 2026-11 `f249621` 才引入这个键，meow 用不到它）。**别顺手删 `hidden`/`exclude-type`/`tolerance`/`lazy`/`interval`**——那些 meow 是认的。改 `groupBaseOption` 或 `dns` 模板时只动 mihomo 版语义，meow 侧靠补丁收口。
 - **启动耗时分两档，别按短的设超时**：真实订阅（可达节点）在 v0.30.0 macOS 上 ~28s 就监听控制器；但**测试夹具的 example.com 假节点会让 46 个 rule-provider 全部超时重试，实测 ~180s**（同一份夹具在 0.29.0 只要 15s——这是 0.30 的行为变化，不是配置错误）。`Tools/meow-verify.js` 的 `BOOT_TIMEOUT_MS` 默认 300s、CI 显式传 300000，都别改回 20s。
 
 - **图标基址两版都指向上游，规则源基址也指上游**：`const iconBaseUrl` 始终跟随上游，现为 `fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/`（2026-11-06 前是 `cdn.jsdmirror.com`，随上游 `feb68ce` 一起换的）——曾有过一条 `brand-icons` 补丁把它改指本仓库 `@stable`（图标自持），已按需求删除，别再加回来。仓库内 `Icons/svg`（40 个）与 `Icons/png`（40 个）与上游**逐字节相同**、脚本不再引用；**但不要删**，上游同路径有这些文件，删掉会在每次合并上游时制造 modify/delete 冲突。规则源基址由 `const ruleSetBaseUrl` 给出（两版同值 `appshubcc/bett-rules@meta/geo/`），同样是上游的。
