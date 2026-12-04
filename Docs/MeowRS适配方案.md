@@ -32,7 +32,7 @@
 | 9   | `load-balance strategy: sticky-sessions`                                                                                                                                       | 整组丢弃                                                                                                                                 | 支持                            | `unknown strategy 'sticky-sessions'`                                                                                                                                                     |
 | 10  | `openvpn` 节点                                                                                                                                                                 | 不支持，整条丢弃                                                                                                                         | 支持                            | `unsupported proxy type: openvpn`                                                                                                                                                        |
 | 11  | `hysteria2` + `ech-opts`                                                                                                                                                       | 整条丢弃（其它协议 ECH 可用）                                                                                                            | 支持                            | `'ech-opts' is not supported by the Rust backend`                                                                                                                                        |
-| 12  | `tun.stack / auto-redirect / strict-route / auto-detect-interface`                                                                                                             | 忽略 + 告警                                                                                                                              | 生效                            | `field is not supported in meow-rs and will be ignored`                                                                                                                                  |
+| 12  | `tun.stack / auto-redirect / strict-route / auto-detect-interface / congestion-controller`                                                                                      | 忽略 + 告警                                                                                                                              | 生效                            | `field is not supported in meow-rs and will be ignored`                                                                                                                                  |
 | 13  | `keep-alive-interval`                                                                                                                                                          | 忽略（提示改用 `tcp-keepalive-interval`）                                                                                                | 生效                            | 同上                                                                                                                                                                                     |
 | 14  | `format: mrs` 规则集                                                                                                                                                           | **支持**                                                                                                                                 | 支持                            | 本地托管真 `.mrs`：domain 250 条、ipcidr 9681 条解析成功                                                                                                                                 |
 | 15  | `path-in-bundle`（45 处）                                                                                                                                                      | 静默忽略                                                                                                                                 | 使用                            | 无告警、无错误                                                                                                                                                                           |
@@ -161,9 +161,9 @@
 
 ### M7 `meow-tun-keys` — 删 TUN 的不可用字段
 
-- **位置**：`:1996-2004`（`stack: 'mips'`、`auto-redirect`、`strict-route`、`auto-detect-interface`）
+- **位置**：`:1996-2004`（`stack: 'mips'`、`auto-redirect`、`strict-route`、`auto-detect-interface`、`congestion-controller`）
 - **原因**：实证 #12，全部被忽略并告警。注意 `stack: 'mips'` 是 **mihomo 的合法值**（`mihomo -t` 通过，换成 `bogus` 会 `test failed`），所以它是"mihomo 有效、meow 无效"的字段，不是笔误
-- **改法**：删这 4 个键，保留 `enable`、`auto-route`、`dns-hijack`
+- **改法**：删这 5 个键，保留 `enable`、`auto-route`、`dns-hijack`
 - **影响**：中。**这是能力差异不是语法差异**：macOS 上 `auto-redirect`（pf 重定向）在 meow 缺失，TUN 接管方式会变；`strict-route` 缺失意味着防泄露能力下降。必须在 `Docs/MeowRS.md` 的「用起来会不太一样的地方」里写明，而不是假装删字段就等价
 
 ### M8 `meow-keepalive-key` — `keep-alive-interval` → `tcp-keepalive-interval`
@@ -289,7 +289,7 @@
 1. `dns.default-nameserver` / `dns.proxy-server-nameserver` 里**不得出现** `#` 或 `?proxy=`
 2. 全文不得出现 `#DIRECT` / `#默认代理` / `'system'`
 3. `proxy-groups[*].strategy` 不得为 `sticky-sessions`
-4. 不得有 `tun.stack` / `tun.auto-redirect` / `tun.strict-route` / `tun.auto-detect-interface` / `keep-alive-interval`
+4. 不得有 `tun.stack` / `tun.auto-redirect` / `tun.strict-route` / `tun.auto-detect-interface` / `tun.congestion-controller` / `keep-alive-interval`
 5. `proxies[*].type` ⊆ 白名单（§7 #18）
 6. `hysteria2` 节点不得带 `ech-opts`
 7. **`rules[*].proxy` ⊆ `proxy-groups[].name` ∪ `{DIRECT,REJECT,REJECT-DROP,PASS,GLOBAL,COMPATIBLE}`**

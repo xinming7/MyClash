@@ -2,22 +2,22 @@
 
 ## 这是什么
 
-面向 mihomo 内核客户端的**覆写脚本 + 静态配置**仓库，是 `AIsouler/MyClash` 的 fork（remote 为 https://github.com/xinming7/MyClash.git，分支 `main`，工作区干净）。它在配置加载期把机场订阅重写成策略组 + 路由，不预生成任何产物；分发靠客户端直接导入 raw URL。入口文件：`Script/mihomoScript.js`（完整版，2054 行）与 `Script/Script.js`（lite 版，1643 行）。同步上游用 `Tools/sync-upstream.js`（见下文）。
+面向 mihomo 内核客户端的**覆写脚本 + 静态配置**仓库，是 `AIsouler/MyClash` 的 fork（remote 为 https://github.com/xinming7/MyClash.git，分支 `main`，工作区干净）。它在配置加载期把机场订阅重写成策略组 + 路由，不预生成任何产物；分发靠客户端直接导入 raw URL。入口文件：`Script/mihomoScript.js`（完整版）与 `Script/Script.js`（lite 版）；`Script/meowScript.js` 是由前者生成的 Meow-RS 变体。同步上游用 `Tools/sync-upstream.js`（见下文）。
 
 ## 技术栈
 
-- JavaScript ES2020：由 mihomo 的覆写脚本引擎执行，必须保持 ES2020 兼容
+- JavaScript：由 mihomo 的覆写脚本引擎执行；当前测试用 QuickJS 实际加载并运行 `main()`
 - YAML：mihomo 配置（proxy-providers / proxy-groups / rule-providers / rules / DNS）
-- Node.js 测试套件：`espree`（ES2020 语法检查）+ `quickjs-emscripten`（真实引擎跑 `main()`），只是 devDependencies
+- Node.js 测试套件：`quickjs-emscripten`（真实引擎跑 `main()`），只是 devDependencies
 - Prettier（`.prettierrc.json`）+ GitHub Actions
 - 无构建步骤、无运行时依赖；40 对 SVG/PNG 图标在 `Icons/svg`、`Icons/png`（与上游逐字节相同，脚本并不引用，见「坑」一节）
 
 ## 常用命令
 
-- 安装依赖：`npm --prefix Test install`（只装测试依赖；根目录没有 package.json）
+- 安装依赖：`pnpm install`（根目录 `package.json` + `pnpm-workspace.yaml`，`Test/` 是 workspace 成员）
 - 测试/校验：`node Test/run-tests.js`（CI 同款）
-  - 单跑某项：`node Test/run-tests.js --node`、`--es2020`、`--quickjs`
-  - npm 别名：`npm --prefix Test test`、`npm --prefix Test run test:quickjs`、`npm --prefix Test run test:es2020`
+  - 单跑某项：`node Test/run-tests.js --node`、`--quickjs`；fork 套件单独跑 `node Test/run-fork-tests.js`
+  - pnpm 别名：`pnpm test`、`pnpm --dir Test run test:quickjs`
 - 同步上游：`node Tools/sync-upstream.js compare --fetch`（差异报告 + 特性在位检查）
   - 注入对象是 **4 个派生目标**：`Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`
   - 注入特性：`node Tools/sync-upstream.js apply --dry-run` 确认后去掉 `--dry-run`
@@ -27,7 +27,7 @@
   - 文档行号：`node Tools/check-doc-refs.js [--strict] [--fix]`，校验文档里的 `文件:行号` 是否仍指向预期代码；`--fix` 按特征串重新定位（仅唯一命中时改写）
   - 发布漂移：`node Tools/check-release-drift.js [--max-lag-days 7] [--stable ref] [--json]`，查 `stable` 落后 `main` 多少、是否分叉、最新 tag 有没有发出去
   - 首次需配 upstream：`git remote add upstream https://github.com/AIsouler/MyClash.git`
-- 配置校验：`/opt/homebrew/bin/mihomo -d <tmpdir> -f <cfg.yaml> -t`（本机 mihomo 1.19.33）
+- 配置校验：`node Tools/validate-configs.js /opt/homebrew/bin/mihomo`（一次跑八份配置；CI 固定 mihomo 1.19.33）
   - 生成待校验产物：`node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true}'` 与 `node Tools/gen-config.js Script/Script.js /tmp/lite.json`
   - 产物是 JSON 但可直接喂 mihomo（JSON ⊂ YAML）；生成器遇空策略组即非 0 退出
 - meow 版（生成物，见「Meow-RS 变体」）：
@@ -75,8 +75,8 @@
 **fork 用例必须跑在独立入口 `Test/run-fork-tests.js` 里，不要再往 `run-tests.js` 里加任何一行**
 （2026-11-13 的教训：上游把 `es2020-check` 改名成 `es2026-check`，改的正是挂载行旁边一行，于是
 `Test/run-tests.js` 变成「非注入目标文件」冲突，整次同步 L2 中止，run 43339738242）。现状：
-`Test/run-tests.js` 与上游**逐字节相同**，`Test/` 目录对上游的差异只有两个**新增**文件
-（`suites/fork.js`、`run-fork-tests.js`），`git diff upstream/main --stat -- Test/` 应只列出它们，
+`Test/run-tests.js` 与上游**逐字节相同**；`Test/` 目录对上游的差异是 3 个**新增**文件
+（`run-fork-tests.js`、`suites/fork.js`、`suites/meow.js`），`git diff upstream/main --stat -- Test/` 应只列出它们，
 一旦看到 `run-tests.js` 出现在该输出里，说明有人又把 fork 代码塞回上游文件了。
 两个入口都要跑：`node Test/run-tests.js`（上游套件）+ `node Test/run-fork-tests.js`（fork 套件），
 CI 的 `format_and_test` 与 `upstream-sync` 里都是两条命令并列。`run-fork-tests.js` 用
@@ -87,15 +87,15 @@ CI 的 `format_and_test` 与 `upstream-sync` 里都是两条命令并列。`run-
 五个 workflow：`format_and_test.yaml`（**上游原样，不要改**）、`fork-ci.yaml`（fork 自己的校验）、`upstream-sync.yaml`（自动同步上游）、`release.yaml`（打 tag 后快进 stable）、`release-drift.yaml`（stable 积压告警）。
 
 - `format_and_test`（**上游文件，保持原样**）：`push`（`main` + `Script/*`、`Test/**`、`**/*.yaml|yml`、`.prettierrc*`）+ 同路径 PR + `workflow_dispatch`；job `format` 跑 `prettier --write` 并以 bot 提交 `chore: auto format`，job `test` 跑 `node Test/run-tests.js`。它只覆盖上游自己的逻辑，**fork 需要的东西一律不往这里加**。
-- `fork-ci`（fork 自己的校验，新文件，随便改）：同样路径 + `Tools/**` + `**/*.md` + `Config/*`。单 job `check`，顺序是 ①`prettier --check`（只查不改，避免 bot 提交与 sync 抢 main）②`node Tools/sync-upstream.js verify` ③`node Test/run-tests.js` ④`node Test/run-fork-tests.js` ⑤`node Tools/check-doc-refs.js --strict`。**verify 放在测试前**，因为它秒级返回，且是唯一能发现「特性被上游删掉但测试仍全绿」的检查。
+- `fork-ci`（fork 自己的校验，新文件，随便改）：同样路径 + `Tools/**` + `**/*.md` + `Config/*`。单 job `check`，顺序是 ①`pnpm exec prettier --check`（版本锁在根 `package.json`）②`node Tools/sync-upstream.js verify` ③`node Test/run-tests.js` ④`node Test/run-fork-tests.js` ⑤`node Tools/check-doc-refs.js --strict` ⑥`node Tools/check-repo-facts.js`。**verify 放在测试前**，因为它秒级返回，且是唯一能发现「特性被上游删掉但测试仍全绿」的检查。
 - 为什么拆两份：`format_and_test.yaml` 是上游的施工区，每往里加一行就等于给上游改动埋一个合并冲突（2026-11-13 的 `Test/run-tests.js` 冲突就是这么来的）。代价是 CI 多跑一次上游测试（约 20 秒）。
 - `release` 与 `release-drift` 的细节见「分发与发布」。
 - **`upstream-sync` 推 main 不会触发 `fork-ci` / `format_and_test`**：它用 workflow 自带的 `GITHUB_TOKEN` 推送，而 GitHub
   明确规定「用 `GITHUB_TOKEN` 产生的 push 不会触发新的 workflow」。历史上这导致同步落地后 `doc-refs` 无人跑：2026-11-06
   那次（上游 633f54c 删了 14 行 Emby/emos）之后 `AGENTS.md` 里 7 处 `Script/mihomoScript.js:行号` 全部下移 14 行，CI 却一片绿。
   **现已由同步 workflow 自己兜住**（2026-11-13 起，`校验 · 文档行号引用` 一步在提交前跑 `--fix` 再 `--strict`，修正结果并进同一提交）；
-  非快进重试分支里合并远程 main 之后同样会重跑并自动提交。**prettier 仍是缺口**：同步后若上游脚本被重排导致格式漂移，
-  要本地 `npx prettier --check` 兜一次（`patch-engine` 的产物本身是格式化的，风险主要在手工改动）。
+  非快进重试分支里合并远程 main 之后同样会重跑并自动提交。**Prettier 仍建议本地兜一次**：
+  同步后若上游脚本被重排导致格式漂移，跑 `pnpm exec prettier --check`（版本由根 `package.json` 固定）。
 - 产物：无。dist 就是 raw URL 本身；图标与规则源走 jsDelivr（`fastly.jsdelivr.net`，2026-11-06 起随上游从 `cdn.jsdmirror.com` 切换），改动必须 commit+push 后客户端才拿得到。
 
 ## 分发与发布（2026-11-03 起 `main` 不再直接对外）
@@ -134,9 +134,9 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 **核心思路：两个脚本 + 两个静态配置是「上游原版 + 特性清单」的派生产物，不是合并对象。** 因此冲突时不做人工式合并，而是取上游侧再重新注入，正确性由 `replay` 逐字节保证。
 
-流程：预检（`replay` 基准 = 上次已合并的上游提交）→ 建临时分支 `sync/upstream-<时间戳>` → 合并 → 注入 → verify → 幂等二次 apply → `replay --ref upstream` → 生成 Meow-RS 产物并做 `build-meow --check` / `meow-emit.js` 方言断言 → 跑测试（`run-tests.js` + `run-fork-tests.js`）→ **内核校验八份配置** → 文档行号 `--fix` + `--strict` → 全绿才 merge 到 main 并 push（推的是 `main`，不是 `stable`，所以这一步不会直接影响客户端）。
+流程：预检（`replay` 基准 = 上次已合并的上游提交）→ 建临时分支 `sync/upstream-<时间戳>` → 合并 → 注入 → verify → 幂等二次 apply → `replay --ref upstream` → 生成 Meow-RS 产物并做 `build-meow --check` / `meow-emit.js` 方言断言 → **Meow 真启动** → 跑测试（`run-tests.js` + `run-fork-tests.js`）→ **mihomo 八份配置** → 文档行号 `--fix` + `--strict` → 仓库事实检查 → 全绿才 merge 到 main 并 push（推的是 `main`，不是 `stable`，所以这一步不会直接影响客户端）。
 
-**七项校验** = verify（特性在位）/ 幂等（二次 `apply` 注入 0 处）/ replay（逐字节）/ Meow-RS 生成物与方言 / 测试（上游 + fork 两套）/ mihomo `-t` / 文档行号。前六项是纯代码与产物正确性，最后一项是「文档有没有跟着代码漂」——它必须放在同步流程内部，因为 `GITHUB_TOKEN` 的 push 不会触发 `fork-ci`（见「部署与 CI」）。
+**八项校验** = verify（特性在位）/ 幂等（二次 `apply` 注入 0 处）/ replay（逐字节）/ Meow-RS 生成物、方言与真启动 / 测试（上游 + fork 两套）/ mihomo `-t` / 文档行号 / 仓库事实一致性。最后两项必须放在同步流程内部，因为 `GITHUB_TOKEN` 的 push 不会触发 `fork-ci`（见「部署与 CI」）。
 
 内核校验用 `Tools/gen-config.js` 生成六份动态产物，连同两个静态 YAML 一起交给 mihomo `-t`（共八份）：`full`（全量开 `VG`）、`full-noVG`（全量默认，`VG` 关——最常用的形态，早期漏了这条等于默认路径没进过内核）、`full-minimal`（`极简国内外分流模式` + `VG`，验解构默认值兜底；选项键必须与脚本里 `ruleOptionsEnable` 的字段名逐字一致）、`full-chain`（`VG` + `链式代理`，并用第 4 个参数注入自定义节点与 🏠/优选 节点，验两套特性共存）、`lite`（精简版默认）、`lite-chain`（精简版 + `链式代理`，链式是两版共有的上游功能，只验全量版容易漏掉精简版）。第 4 个参数支持 `{custom:[...],subscription:[...]}`：前者写进脚本的 `customizeProxies`，后者追加进订阅节点——链式代理在没有自定义节点时会直接抛错，VG 三组也要订阅里真有对应节点才会生成，没有这个入口这两条路径永远进不了内核校验。产物直接输出 JSON —— JSON 是 YAML 1.2 子集，mihomo 可直接解析，所以不需要引入 YAML 依赖。内核版本固定 `1.19.33` 并缓存。这一步补的是「单元测试全绿但配置非法」的盲区：测试验的是逻辑，验不了内核认不认。
 
@@ -144,7 +144,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 | 级别 | 条件 | 动作 |
 | --- | --- | --- |
-| L0 直合 | `git merge` 无冲突 | 直接注入 + 七项校验 |
+| L0 直合 | `git merge` 无冲突 | 直接注入 + 八项校验 |
 | L1 重建 | 冲突**只在** 4 个派生目标上（`Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`） | `merge --abort` → `git merge -X theirs` → `apply` 重新注入。**前置条件：预检 `replay` 通过**（否则说明 main 有未声明漂移，重建会丢代码，此时直接失败转人工） |
 | L2 人工 | 冲突含其他文件，或任一补丁 anchor 失败 | 中止，main 不动，开 issue |
 
@@ -152,7 +152,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 **告警有三路**：① 开 issue（label `upstream-sync-failed`，已有 open issue 则追加评论），正文含运行链接、排查顺序与回滚命令；② Telegram 推送（需 secrets `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`，未配置时静默跳过）；③ GitHub 运行失败邮件。任一通道自身失败只打 warning，不会盖掉原始错误。
 
-**推送前会对齐远程**：校验期间若有其他 workflow（如 `format_and_test` 的自动格式化）或人工提交推进了 main，直接 push 会因非快进失败。workflow 改为失败后 `fetch` + `merge` 再推，最多 3 次，且对齐后**重跑** verify / replay / Meow-RS 生成与方言 / 测试 / 文档行号，避免推出没验过的组合（行号若被远程提交改动，修正会作为一条 `docs:` 提交一起推上去）。
+**推送前会对齐远程**：校验期间若有其他 workflow（如 `format_and_test` 的自动格式化）或人工提交推进了 main，直接 push 会因非快进失败。workflow 改为失败后 `fetch` + `merge` 再推，最多 3 次，且对齐后**重跑** verify / replay / Meow-RS 生成、方言与真启动 / mihomo 八份配置 / 测试 / 仓库事实 / 文档行号，避免推出没验过的组合（行号若被远程提交改动，修正会作为一条 `docs:` 提交一起推上去）。
 
 **演练真推（零变更）**：上游没有新提交时想验证推送段，可造一个「main + 空提交」的临时分支当模拟上游，再手动 `workflow_dispatch` 真跑：
 
@@ -165,7 +165,7 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
   -f ref=origin/test/upstream-sim -f dry_run=false
 ```
 
-`AHEAD=1` 能过 gate，合并 → 注入 → 七项校验 → commit → push 全部真实执行，但产物与 main 逐字节相同，raw URL 客户端无感知。确认零变更的方式：`git diff --stat <基线tag> origin/main` 应输出为空。演练完记得删掉远程与本地 `test/upstream-sim`。
+`AHEAD=1` 能过 gate，合并 → 注入 → 八项校验 → commit → push 全部真实执行，但产物与 main 逐字节相同，raw URL 客户端无感知。确认零变更的方式：`git diff --stat <基线tag> origin/main` 应输出为空。演练完记得删掉远程与本地 `test/upstream-sim`。
 
 2026-11-01 用此法完成首推演练：运行 `41257242980`，L0 直合、注入 0 处/跳过 48 处、238 项测试全过、mihomo `-t` 四份全过，`efbf2e9..60fcf9b main -> main` **第 1 次推送即成功**（未走非快进重试）。代价是 main 多两个提交（空提交 + merge commit），文件不变。
 
@@ -199,15 +199,15 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 - **workflow 里 `$变量` 后面紧跟中文会把中文并进变量名**：`echo "fail=$fail（应为 1）"` 在 bash 下会去找名为 `fail（` 的变量，展开为空。写带中文的日志时务必用 `${VAR}` 花括号形式，或让变量后跟空格/标点。同理，`if "$BIN" ... -t | tail -1; then` 的退出码是 `tail` 的而非内核的——**校验类命令绝不能接管道后判 `if`**，否则校验形同虚设。
 - **上游「删代码」的提交最阴险：声明被自动合并删掉，而使用点还在**。2026-10 同步上游 `cf3d3f6a`（移除链式代理）时，`链式代理` 开关、`dialerProxyName`、`const chainEnabled`、`const chainGroup` 这些**声明行**在无冲突的情况下被自动删除，而冲突区里保留下来的 `chainEnabled` / `chainGroup` **使用点**还在，于是报 `chainEnabled is not defined` / `chainGroup is not defined`。精简版更隐蔽：`链式代理` 开关被删后，默认值恰好都是 falsy，功能测试仍然全绿，只有 `node Tools/sync-upstream.js compare` 才看得出缺参。**结论**：删功能的提交必须把「声明」和「使用」成对核对，别只看冲突标记。**后续**：上游 `e0eb0da`（2026-11-03）又把链式代理整体恢复了，所以现在这套代码是上游原生的；本 fork 原有的「`dialer-proxy` 只补不覆盖」语义补丁已于同日删除，链式代理完全跟随上游（见下一条）。
 - **本 fork 有意偏离上游的地方**（同步时别顺手改回去）：`负载均衡`、`Meta`、`Line`、`Crypto` 默认 `false`（上游 `true`，**仅全量版**，补丁 `toggles-default-off`，源自 `d181bb0` 的手改、现已纳入清单；精简版无这四个开关）；`屏蔽代理QUIC流量` 默认 `true`（上游 2026-11-05 起 `false`，**两版都改**，补丁 `quic-default-on`，见下条；上游 2026-11-06 前叫 `屏蔽国外QUIC`）；新增 VG 家宽功能（`vgRegex`、`autoExcludeRegex`、`vgCfGroups`，**仅全量版**），其中 `vgCfGroupNames`（`Script/mihomoScript.js:1285` `默认代理`、`Script/mihomoScript.js:1304` 分流组、`Script/mihomoScript.js:1330` `漏网之鱼`、`Script/mihomoScript.js:1347` GLOBAL；上游 2026-11-12 把分流组的 if/else 收成嵌套三元后，原来的两处分流组引用合并成一处）**有意注入所有分流策略组**，便于把家宽节点作为任意分流目标，不是遗漏；自动选择组里「自动选择」排在 `proxies` 首位（上游排末位，**仅全量版**）。**精简版已无任何 GitHub 补丁**（2026-11-05 按需求删除 `lite-github-switch` / `lite-github-service`，精简版完全跟随上游、没有 `GitHub` 组）。**链式代理已不在偏离清单里**：2026-11-03 起完全跟随上游，连 `dialer-proxy` 语义也不改（上游会覆盖用户已有值、且关闭后不清洗悬空引用，这两点作为已知限制记录在 README）。
-- **`屏蔽代理QUIC流量` 的默认值与实现都变过，且本 fork 有意与上游不同**：上游 2026-11-05 `a65d318` 把默认值从 `true` 改成 `false`，`b9bd75e` 又调了规则细节，最终规则是 `AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT`。**规则实现完全跟随上游，只把默认值改回 `true`**（补丁 `quic-default-on`，两版各一处 `屏蔽代理QUIC流量: false,` → `true`；上游 2026-11-06 `b0ea9e4` 把开关从 `屏蔽国外QUIC` 统一改名成 `屏蔽代理QUIC流量`，补丁的 `anchor` / `marker` / `text` 已同步改名，**默认值不变**）。**两个静态 `Config/*.yaml` 里的同名规则也已取消注释**（上游原样是注释掉的，注释文案改成「本 fork 默认启用」）——这两行是手工改的、不在补丁清单里，上游下次动这段会产生冲突，按 fork 意图保留启用即可。同步上游时如果看到这条被判「已存在」而跳过，属正常；如果 `replay` 报锚点找不到，说明上游又改了这行的写法（当前注释是「是否屏蔽非国内目标的 QUIC 流量」），按提示更新 `anchor` 即可。**别把默认值也改成跟随上游**——那是本 fork 明确的取舍，用户升级后 QUIC 仍应被屏蔽。
+- **`屏蔽代理QUIC流量` 的默认值与实现都变过，且本 fork 有意与上游不同**：上游 2026-11-05 `a65d318` 把默认值从 `true` 改成 `false`，`b9bd75e` 又调了规则细节，最终规则是 `AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT`。**规则实现完全跟随上游，只把默认值改回 `true`**（补丁 `quic-default-on`，两版各一处 `屏蔽代理QUIC流量: false,` → `true`；上游 2026-11-06 `b0ea9e4` 把开关从 `屏蔽国外QUIC` 统一改名成 `屏蔽代理QUIC流量`，补丁的 `anchor` / `marker` / `text` 已同步改名，**默认值不变**）。**两个静态 `Config/*.yaml` 里的同名规则也已取消注释**（上游原样是注释掉的，注释文案改成「本 fork 默认启用」）——该改动由清单特性 `config-quic-enable` 注入，不要再手工编辑 `Config/*.yaml`。同步上游时如果看到这条被判「已存在」而跳过，属正常；如果 `replay` 报锚点找不到，说明上游又改了这行的写法（当前注释是「是否屏蔽非国内目标的 QUIC 流量」），按提示更新 `anchor` 即可。**别把默认值也改成跟随上游**——那是本 fork 明确的取舍，用户升级后 QUIC 仍应被屏蔽。
 - **上游家宽节点组与本 fork VG 家宽是两套语义，别合并**：上游 `d906c45` 的「家宽节点」组用关键词归类（`homeRegionDefinitions` 正则 `家宽|住宅|原生\s*IP|家庭宽带|ISP|RES|residential`），受 `生成家宽节点组` 开关控制；本 fork 的 `VG家宽` / `🏠 家宽自动` 只认 `vgRegex` 的 `🏠 XX-家宽-NN` 固定格式，受 `VG` 开关控制。两者靠「VG 开启时 `buildRegionGroups` 先跳过 VG 节点」保证不重复收录（`Test/suites/integration.js` 有对应用例锁定）。**改任意一边都要先跑这两条用例**。
 - **`Tools/sync-upstream.js` 的特性清单是唯一真源**：新增 fork 特性时改 `Tools/lib/feature-manifest.js`，不要只手改脚本——否则下次同步会被上游覆盖。判断注入器是否还准确的方法：把 4 个目标临时换成 `git show upstream/main:<path>` 后跑 `apply`，结果应与工作区**逐字节一致**——直接跑 `node Tools/sync-upstream.js replay` 就行，它做的就是这件事（2026-11-13 起覆盖脚本 + Config 共 4 个文件）。
 - **VG 开关的职责边界是收敛过的，别再把无关东西塞进去**：2026-10 做过一次收敛——`custom_proxy` / `custom_direct` 曾和 VG 绑在同一个三元表达式里（关 VG 就整条规则消失），现已解绑为独立「ruleset-builder 自定义规则集」块；`vgRegex` / `autoExcludeRegex` 的节点排除也加了 VG 门控（`Script/mihomoScript.js:1068`、`Script/mihomoScript.js:1297`），否则关闭 VG 时家宽/优选节点会从所有策略组里凭空消失。判断标准：**VG 只管家宽与 CF 前置相关的东西**；自定义规则集、地区组归属、通用节点过滤都与家宽无关，不该受它控制。
 - **空占位必须用户自填**：两个 `Config/*.yaml` 的 `provider1:` 下，`url` 与 `age-secret-key` 都是空串占位，分别填机场订阅链接与解密私钥；仓库内没有任何已提交的订阅或密钥。
 - **改了不 push 等于没改，push 了不发布也等于没改**：jsDelivr 与 raw URL 都按分支/提交取内容。脚本与配置走 `@stable`；图标地址跟随上游（`AIsouler/MyClash@main`），不随本仓库发布变化。只推 `main` 时客户端拿到的仍是上一个 `stable` 提交。发布动作见「分发与发布」一节。
-- **测试依赖不装会静默跳过**：`Test/package.json` 的 devDeps（`espree@^9.6.1`、`quickjs-emscripten@^0.32.0`）缺失时，ES2020/QuickJS 检查直接略过，看起来仍然"通过"。
-- **静默跳过的第二种形态：依赖装了但损坏**。`Test/lib/es2020-check.js` 的 `tryLoadEspree()` 只在 `e.code === 'MODULE_NOT_FOUND'` 时返回 `null`（跳过），但 `require('espree')` 依赖链里任意一个包损坏同样抛 `MODULE_NOT_FOUND`，表现仍是"已跳过"而非报错。实测过一次：`Test/node_modules/eslint-visitor-keys/dist/` 是空目录（缺 `eslint-visitor-keys.cjs`），ES2020 检查全程跳过、`--es2020` 单独跑还打印"全部测试通过 ✅"。**看到"未安装 espree 依赖，已跳过"时先核对依赖是否真完整**：`ls Test/node_modules/eslint-visitor-keys/dist/` 应有 `eslint-visitor-keys.cjs`；不可信就 `rm -rf Test/node_modules && npm --prefix Test install` 重装（别删 `Test/package-lock.json`）。
-- **`Test/package-lock.json` 用 npm 11 安装会多一行**：`npm --prefix Test install` 后 `git status` 会出现该文件的 `M`（1 行变更，lockfileVersion 相关）。提交前用 `git checkout -- Test/package-lock.json` 还原，不要混进功能提交。
+- **测试依赖不装会静默跳过**：`quickjs-emscripten` 缺失时 QuickJS 检查直接略过，看起来仍然"通过"。CI 用 `pnpm install --frozen-lockfile`，本地也建议走同一命令。
+- **静默跳过的第二种形态：依赖装了但损坏**。`quickjs-check.js` 只在 `MODULE_NOT_FOUND` 时返回 `null`（跳过）；依赖链里任意一个包损坏同样可能抛 `MODULE_NOT_FOUND`，表现仍是"已跳过"而非报错。不可信就删掉 `node_modules` 后重新 `pnpm install`，并确认 `node Test/run-tests.js --quickjs` 真的执行了 QuickJS 用例。
+- **依赖管理统一走 pnpm**：根 `pnpm-lock.yaml` 是唯一锁文件；不要再生成或提交 `Test/package-lock.json`，也不要让 CI 混用 npm 安装。
 - **npm 全局缓存不可写**：`~/.npm` 属主不是当前用户，直接 `npm install` / `npx` 会报 `sudo chown -R 501:20 "/Users/liujiaming/.npm"` 并失败。加 `--cache /tmp/npm-cache`（或 `npm_config_cache=/tmp/npm-cache npx ...`）绕过，不要照提示去 sudo chown。
 - **`buildFunctionalGroups()` 的返回值与 `main()` 的解构要保持对齐，但极简模式已不再靠「伪造字段」兜底**：全量版 `buildFunctionalGroups` 返回 8 个字段（末项是 `vgCfGroups,`），`main()` 解构同一组字段，并给 `vgCfGroups` 写了 `= []` 默认值。**为什么改成默认值**：2026-10 曾因极简模式分支漏返回 `vgCfGroups` 报 `TypeError: vgCfGroups is not iterable`，当时靠给极简分支补 `vgCfGroups: []` 修好，但那条补丁每次都得上游返回值中间去找锚点，2026-11-03 同步时正好被上游新增的 `chainGroup` 挤掉。现在由解构默认值兜住，极简模式不必再返回该字段，**新增提前 `return` 分支时也不用同步补齐**；代价是「字段漏返回」不再报错，所以必须靠集成测试断言组真的生成出来（`Test/suites/integration.js` 的「极简国内外分流模式 + VG」与「VG 与链式代理互不吞噬」两条）。
 
@@ -221,14 +221,14 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 
 - **「解构字段漏补」是六项校验里唯一只有测试能抓的错**：同一次上游重构中，如果只更新了锚点、忘记在 `main()` 的解构里补 `functionalIpRules`，会出现极其误导的组合：`replay` **逐字节一致**（它只比字节，不跑代码）、`verify` **特性齐全**、`mihomo -t` **四份全过**，但 `node Test/run-tests.js` 直接红 87 项，报 `functionalIpRules is not defined`。原因是上游 `main()` 的 `rules` 拼接里展开了 `...functionalIpRules`，解构漏了就是未定义变量。**教训：不要因为 replay 绿了就跳过测试；改 `buildFunctionalGroups` 的返回值/解构时，字段集合必须成对核对**（与上面那条「返回值必须与解构对齐」是同一类问题的上游版本）。
 
-- **2026-11-06 同步失败复盘：上游「统一开关命名」+「换 CDN」一次打断 4 个锚点**：上游 `b0ea9e4` 把三个开关改名（`极简模式`→`极简国内外分流模式`、`生成倍率组`→`生成高低倍率组`、`屏蔽国外QUIC`→`屏蔽代理QUIC流量`），`feb68ce` 又把图标/规则集 CDN 从 `cdn.jsdmirror.com` 换成 `fastly.jsdelivr.net`，并删掉 `DOMAIN,cdn.jsdmirror.com,直连` 及其上方注释。CI 表现：`rate-default-off` / `quic-default-on` / `prefix-comment` / `prefix-domains` 四个补丁锚点全部失配 → `apply` 注入 0 处、两个脚本「1 个补丁失败，内容未写入」→ 运行 `42138067826` 失败并开 issue。**修法三条，都有普遍意义**：① 开关类补丁的 `anchor` / `marker` / `text` 跟着改名，**fork 的默认值（当时的 `生成高低倍率组: false`、`屏蔽代理QUIC流量: true`）不动**——改名的是键，不是取舍（`生成高低倍率组` 的偏离已于 2026-12-03 取消，见上一条）；② 前置直连从「锚上游的 CDN 行」改成「`insertAfter` 锚 `const prefixRules = [`」，注释与三条域名合并成单条补丁，并把 `custom-ruleset-rules` 的 `['', '  // 私有网络直连', ...]` 首行空行去掉（上游删 CDN 行时把那个空行一起删了，锚点跟着废）；③ **凡是「按键名引用选项」的地方都要一起搜**：`.github/workflows/upstream-sync.yaml` 里 `gen-config` 的 `极简模式` 必须改成 `极简国内外分流模式`，因为 `Tools/gen-config.js` 用 `Object.assign(ruleOptionsEnable, options)`，键名写错**不报错**，只会让 `full-minimal` 那条内核校验静默退化成默认配置；`Test/suites/*` 里 fork 遗留的 `withOptions(api, { 极简模式: ... })` 同理（改名后断言才会真的红）。**顺带记一条更一般的判断**：上游「只改名不改语义」的提交在 `compare` 里看起来无害，但只要改名落在锚点或选项键上就是硬失败/静默失效，别因为它 `+/-` 行数小就跳过。**同一批还把 `suites/integration.js` 里 9 条 fork 用例迁进了 `fork.js`**（见「改动流程」）；2026-11-13 进一步把挂载从 `run-tests.js` 挪到独立入口，Test 目录对上游只剩两个新增文件。
+- **2026-11-06 同步失败复盘：上游「统一开关命名」+「换 CDN」一次打断 4 个锚点**：上游 `b0ea9e4` 把三个开关改名（`极简模式`→`极简国内外分流模式`、`生成倍率组`→`生成高低倍率组`、`屏蔽国外QUIC`→`屏蔽代理QUIC流量`），`feb68ce` 又把图标/规则集 CDN 从 `cdn.jsdmirror.com` 换成 `fastly.jsdelivr.net`，并删掉 `DOMAIN,cdn.jsdmirror.com,直连` 及其上方注释。CI 表现：`rate-default-off` / `quic-default-on` / `prefix-comment` / `prefix-domains` 四个补丁锚点全部失配 → `apply` 注入 0 处、两个脚本「1 个补丁失败，内容未写入」→ 运行 `42138067826` 失败并开 issue。**修法三条，都有普遍意义**：① 开关类补丁的 `anchor` / `marker` / `text` 跟着改名，**fork 的默认值（当时的 `生成高低倍率组: false`、`屏蔽代理QUIC流量: true`）不动**——改名的是键，不是取舍（`生成高低倍率组` 的偏离已于 2026-12-03 取消，见上一条）；② 前置直连从「锚上游的 CDN 行」改成「`insertAfter` 锚 `const prefixRules = [`」，注释与三条域名合并成单条补丁，并把 `custom-ruleset-rules` 的 `['', '  // 私有网络直连', ...]` 首行空行去掉（上游删 CDN 行时把那个空行一起删了，锚点跟着废）；③ **凡是「按键名引用选项」的地方都要一起搜**：`.github/workflows/upstream-sync.yaml` 里 `gen-config` 的 `极简模式` 必须改成 `极简国内外分流模式`，因为 `Tools/gen-config.js` 用 `Object.assign(ruleOptionsEnable, options)`，键名写错**不报错**，只会让 `full-minimal` 那条内核校验静默退化成默认配置；`Test/suites/*` 里 fork 遗留的 `withOptions(api, { 极简模式: ... })` 同理（改名后断言才会真的红）。**顺带记一条更一般的判断**：上游「只改名不改语义」的提交在 `compare` 里看起来无害，但只要改名落在锚点或选项键上就是硬失败/静默失效，别因为它 `+/-` 行数小就跳过。**同一批还把 `suites/integration.js` 里 9 条 fork 用例迁进了 `fork.js`**（见「改动流程」）；2026-11-13 进一步把挂载从 `run-tests.js` 挪到独立入口。
 
 - **2026-11-13 同步失败复盘：fork 只要改上游文件，冲突迟早会来（`Test/run-tests.js`）**：同日上游 `4861619` 把 `Test/lib/es2020-check.js` 改名成 `es2026-check.js`、`runES2020Checks` 改名成 `runES2026Checks`，改的正是 fork 挂载行（`const { runForkTests } = require('./suites/fork');`）的下一行，于是 `Test/run-tests.js` 成了「非注入目标文件」冲突，workflow 按设计中止（run `43339738242`，`mihomoScript.js` 的冲突其实能走 L1，是这一个文件把整单拖进 L2）。**更阴险的是 `-X theirs` 的行为**：冲突解完以后我们的 `require` 那行被上游版本吃掉，而函数体里的 `runForkTests(...)` 调用点却留了下来——如果 workflow 允许这个文件走 L1，结果会是 `runForkTests is not defined`，或者更糟：hook 静默消失、fork 用例一条不跑而全绿。修法是**换入口而不是加白名单**：新建 `Test/run-fork-tests.js`（fork 自己的文件，自带 Harness/loadScript/fixtures 装配），把 `run-tests.js` 还原成上游版本，两个 CI workflow 里并列两条命令。原则：**fork 的代码只允许出现在上游不存在的新文件里**；一旦要改上游文件，先问「能不能改成新增文件 + 自己调用」。
 - **上游「重构同一段代码」会连带打断锚点，一次要看三层**：同一次 `4861619` 把 `serviceConfigs` 里的 if/else 链改写成嵌套三元（`let groupProxies` → `const groupProxies = svc.includeAll ? ... : ...`），同时给 `buildFunctionalGroups` 的返回值/解构加了 `priorityRules` 字段。后果是三个补丁同时失效：`vg-service-allnodes`（锚的赋值语句没了）、`vg-service-inject`（锚的 if/else 分支没了，且 `const` 不能再被空组兜底赋值）、`vg-return`（字段列表多了一项）。**除了锚点，还要检查 marker**——`vg-service-allnodes` 的 marker 原本匹配 `groupProxies = ruleOptionsEnable.VG`，改写成三元后产物是 `? ruleOptionsEnable.VG`，marker 认不出自己，二次 apply 会重注入并撞锚点。**这块是「校验 · 注入幂等」那一步抓出来的**，所以本地改完锚点务必连续跑两次 `apply`（第二次必须是「注入 0 处」），只跑 `replay` 会漏掉这类自伤。
 
 **2026-11-17 起这段回到 `const` 语义**：`vg-service-allnodes` 产出 `const candidateProxies`（保留 VG 过滤后的原始结果），`vg-service-inject` 再产出 `const groupProxies = svc.includeAll && candidateProxies.length === 0 ? [...allProxiesNames] : candidateProxies` 承接空组兜底；下游 `selected` / `proxies: groupProxies` 引用不变。不再有「`let` 变量被回写」的写法，与上游的 `const` 风格一致。两个补丁的 marker 因此分别是 `candidateProxies = svc.includeAll` 与 `includeAll 组不能为空`。
 
-- **共享文件（上游也有、fork 也要改）分三档处理，别一律「fork 覆盖」**：2026-11-13 做过一次系统性收口，判据是「上游改动频率 × 改动行数 × 冲突后修复成本」。① **能挪走的挪走**：`.gitignore` 里 fork 只多一行 `.workbuddy/`（本机会话记忆），已挪进 `.git/info/exclude`，该文件现在与上游逐字节相同——换机器要手动重加一次。② **能派生的派生**：`Config/*.yaml` 上游每 10 个提交有 8 个会动，fork 在里面各有两处固定改动（头部链接、QUIC 屏蔽启用），已用 `target: 'config'` 的清单特性接管，`replay` 覆盖到 4 个目标、L1 白名单也放行这两个文件；现在上游改到 QUIC 相邻行（历史上一定冲突）会被自动重建，实测「上游新增一条直连规则 + 我们的注入」可以共存。③ **确实动不了的就接受冲突**：`README.md` 有 114 行 fork 内容，且文字冲突人工 2 分钟能解，拆成 `FORK.md` 反而牺牲门面可读性，故保留。`format_and_test.yaml` 走的是另一条路：**fork 检查另立 `fork-ci.yaml`**，上游那份还原原样。
+- **共享文件（上游也有、fork 也要改）分三档处理，别一律「fork 覆盖」**：2026-11-13 做过一次系统性收口，判据是「上游改动频率 × 改动行数 × 冲突后修复成本」。① **能挪走的挪走**：`.gitignore` 里 fork 只多一行 `.workbuddy/`（本机会话记忆），已挪进 `.git/info/exclude`，该文件现在与上游逐字节相同——换机器要手动重加一次。② **能派生的派生**：`Config/*.yaml` 上游每 10 个提交有 8 个会动，fork 在里面各有两处固定改动（头部链接、QUIC 屏蔽启用），已用 `target: 'config'` 的清单特性接管，`replay` 覆盖到 4 个目标、L1 白名单也放行这两个文件；现在上游改到 QUIC 相邻行（历史上一定冲突）会被自动重建，实测「上游新增一条直连规则 + 我们的注入」可以共存。③ **确实动不了的就接受冲突**：`README.md` 有较多 fork 内容，且文字冲突人工处理成本低，拆成 `FORK.md` 反而牺牲门面可读性，故保留。`format_and_test.yaml` 走的是另一条路：**fork 检查另立 `fork-ci.yaml`**，上游那份还原原样。
 - **`Config/*.yaml` 的 fork 改动也走清单，别手改**：`Tools/lib/feature-manifest.js` 末尾两条特性 `config-brand` / `config-quic-enable`，都带 `target: 'config'`。`patch-engine` 的 `featureAppliesTo()` 按 `flavor` 前缀分区（`full|lite` → 脚本，`config-full|config-lite` → 配置），**脚本补丁绝不会跑进 YAML**（否则脚本锚点在 YAML 里必然找不到、整个文件注入失败）。新增 fork 配置项时照这个模式加，别直接编辑 Config。
   **边界要说清**：`config-quic-enable` 的锚点是「注释行 + 规则行」两行原文——上游只改**相邻**内容（新增规则、调顺序）时 L1 能自动重建（2026-11-13 实测：`-X theirs` + apply 后 fork 链接、QUIC 启用、上游新规则三者共存，replay 逐字节一致）；上游改**这两行本身**（例如把注释文案改写成「如需启用请删除下面的 # 号」）时 apply 会失败并直接报出锚点首行，此时更新 `anchor` 即可——仍然是 L2，但比手解三方冲突快得多。这是「跟着上游走」与「不被上游静默带偏」之间刻意选的取舍：宁可红灯，也不要留一条语义已经过期的 QUIC 规则。
 

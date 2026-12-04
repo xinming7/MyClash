@@ -98,7 +98,7 @@ function assertMeow(cfg) {
   }
 
   // 6. TUN 的 meow 不支持字段
-  for (const key of ['stack', 'auto-redirect', 'strict-route', 'auto-detect-interface']) {
+  for (const key of ['stack', 'auto-redirect', 'strict-route', 'auto-detect-interface', 'congestion-controller']) {
     if (cfg.tun && Object.prototype.hasOwnProperty.call(cfg.tun, key)) {
       problems.push(`tun.${key} 在 meow 里不被支持`);
     }

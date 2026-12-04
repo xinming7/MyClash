@@ -72,7 +72,7 @@ function runMeowTests(h, api, ctx = {}) {
   });
 
   h.test('TUN 不含 meow 不支持的字段', () => {
-    for (const key of ['stack', 'auto-redirect', 'strict-route', 'auto-detect-interface']) {
+    for (const key of ['stack', 'auto-redirect', 'strict-route', 'auto-detect-interface', 'congestion-controller']) {
       h.assert(!(key in base.tun), `tun.${key} 仍存在`);
     }
     h.assert(base.tun.enable === true, 'tun.enable 应保留');

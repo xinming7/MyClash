@@ -43,20 +43,24 @@ jobs:
       - name: checkout code
         uses: actions/checkout@v6
 
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: 'pnpm'
 
       - name: install dependencies
-        run: npm --prefix Test install
+        run: pnpm install --frozen-lockfile
 
       # 先跑格式：失败最快、修复最便宜。这里只做 --check，不做 --write 自动提交——
       # 自动提交会与 upstream-sync 的推送抢 main，而且掩盖了「谁没格式化」。
       - name: check formatting
-        run: |
-          npm install -g prettier
-          prettier --check "Script/*.js" "Tools/**/*.js" "Test/suites/*.js" "Test/run-fork-tests.js" ".github/workflows/*.yaml" "Config/*.yaml"
+        run: >
+          pnpm exec prettier --check "Script/*.js" "Tools/**/*.js" "Test/suites/*.js"
+          "Test/run-fork-tests.js" ".github/workflows/*.yaml" "Config/*.yaml"
 
       # fork 特性是否完整：上游删掉代码导致特性丢失时，测试可能仍然全绿（默认值恰好相同），
       # 这一步是唯一能提前发现「隐性回归」的检查。
@@ -100,3 +104,6 @@ jobs:
       # --strict 表示「文档里出现未登记的行号引用」也算失败，防止绕开维护。
       - name: check doc line references
         run: node Tools/check-doc-refs.js --strict
+
+      - name: check repository facts
+        run: node Tools/check-repo-facts.js

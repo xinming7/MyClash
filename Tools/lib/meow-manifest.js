@@ -214,7 +214,7 @@ const MEOW_FEATURES = [
       {
         id: 'meow-tun-strip',
         why:
-          'stack / auto-redirect / strict-route / auto-detect-interface 在 meow 里全部被忽略（实证 #12），' +
+          'stack / auto-redirect / strict-route / auto-detect-interface / congestion-controller 在 meow 里全部被忽略（实证 #12），' +
           '留着只是噪音；注意这是能力差异，不是语法等价',
         marker: /newConfig\['tun'\] = \{\n    enable: true,\n    'auto-route': true,/,
         op: 'replace',
@@ -226,6 +226,7 @@ const MEOW_FEATURES = [
           "  'strict-route': true,",
           "  'auto-redirect': true,",
           "  'auto-detect-interface': true,",
+          "  'congestion-controller': 'bbr3',",
           "  'dns-hijack': ['any:53', 'tcp://any:53'],",
           '};',
         ],

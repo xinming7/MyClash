@@ -53,6 +53,7 @@ const FORBIDDEN = [
   { id: 'lb-sticky-sessions', re: /strategy: 'sticky-sessions'/ },
   { id: 'tun-stack-mips', re: /stack: 'mips'/ },
   { id: 'tun-auto-redirect', re: /'auto-redirect': true/ },
+  { id: 'tun-congestion-controller', re: /'congestion-controller': 'bbr3'/ },
   { id: 'keep-alive-legacy', re: /newConfig\['keep-alive-interval'\]/ },
   { id: 'quic-nested-ruleset', re: /RULE-SET,cn_ip,no-resolve/ },
   { id: 'strip-dns-hash-tag', re: /return prefix \+ '#DIRECT'/ },

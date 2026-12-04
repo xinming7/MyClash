@@ -32,7 +32,7 @@ pnpm install
 - **QuickJS 引擎验证**：用真实 QuickJS 引擎加载脚本并调用 `main()`。
   单独运行：`pnpm --dir Test run test:quickjs`（等价于 `node Test/run-tests.js --quickjs`）
 
-依赖未安装时，该部分会自动跳过（不影响其余测试结果）。
+依赖未安装时，该部分会自动跳过（不影响其余测试结果）。CI 使用 `pnpm install --frozen-lockfile`；根目录 `pnpm-lock.yaml` 是唯一锁文件，不再保留 npm 的 `Test/package-lock.json`。
 
 ## 覆盖内容
 
