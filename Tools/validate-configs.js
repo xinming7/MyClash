@@ -5,7 +5,7 @@
  * 用真实 mihomo 内核校验完整配置矩阵。
  *
  * 这个脚本是 `upstream-sync` 主路径与推送重试路径的单一入口：两条路径如果各自维护
- * 一段 shell，迟早会出现「主路径验了八份、重试路径漏了两份」的漂移。
+ * 一段 shell，迟早会出现「主路径与重试路径校验的份数不一致」的漂移。
  *
  * 用法：
  *   node Tools/validate-configs.js /path/to/mihomo
@@ -26,10 +26,12 @@ const NODES =
   '{"name":"🇭🇰 香港 优选-01","type":"ss","server":"p.example.com","port":443,"cipher":"aes-256-gcm","password":"x"}]}';
 
 const CASES = [
-  { name: 'full', script: 'Script/mihomoScript.js', options: '{"VG":true}' },
-  { name: 'full-noVG', script: 'Script/mihomoScript.js', options: '{}' },
-  { name: 'full-minimal', script: 'Script/mihomoScript.js', options: '{"VG":true,"极简国内外分流模式":true}' },
-  { name: 'full-chain', script: 'Script/mihomoScript.js', options: '{"VG":true,"链式代理":true}', nodes: NODES },
+  { name: 'full-default', script: 'Script/mihomoScript.js', options: '{}', nodes: NODES },
+  { name: 'full-vg-home', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true}', nodes: NODES },
+  { name: 'full-noVG', script: 'Script/mihomoScript.js', options: '{"VG":false,"CF前置":true,"VG家宽":true}', nodes: NODES },
+  { name: 'full-noCF', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":false,"VG家宽":true}', nodes: NODES },
+  { name: 'full-minimal', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true,"极简国内外分流模式":true}' },
+  { name: 'full-chain', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}', nodes: NODES },
   { name: 'lite', script: 'Script/Script.js', options: '{}' },
   { name: 'lite-chain', script: 'Script/Script.js', options: '{"链式代理":true}', nodes: NODES },
 ];
@@ -92,7 +94,7 @@ function main(argv = process.argv.slice(2)) {
     console.error(`\n配置校验失败：${failed} 份未通过`);
     return 1;
   }
-  console.log('\n配置校验通过：8 份全部通过');
+  console.log(`\n配置校验通过：${CASES.length + STATIC_CASES.length} 份全部通过`);
   return 0;
 }
 

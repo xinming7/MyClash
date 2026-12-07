@@ -75,8 +75,10 @@ const ruleOptionsEnable = {
   代理IPV4优先: false, // 是否将订阅节点统一为 IPv4 优先（与“代理IPV6优先”同时开启时不生效）
   代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）
 
-  // 以下为 VG 家宽策略配置
-  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组
+  // 以下为 VG / CF 策略配置
+  VG: true, // 是否启用 VG / CF 策略组（总开关）
+  CF前置: true, // 是否生成 ⚡ CF前置 策略组
+  VG家宽: false, // 是否生成 VG家宽 / 🏠 家宽自动 策略组
   链式代理: false, // 是否启用链式代理（自定义节点作为落地节点，经“链式中转”策略组中转）
 };
 
@@ -1107,8 +1109,12 @@ function buildRegionGroups(filteredProxies, customProxies) {
   const otherProxies = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
-    // 仅启用 VG 时才排除家宽/优选节点，避免关闭 VG 后这些节点凭空消失
-    if (ruleOptionsEnable.VG && (autoExcludeRegex.test(proxy.name) || vgRegex.test(proxy.name))) continue;
+    // CF 前置与 VG 家宽分别判断，避免关闭其中一个后对应节点从所有策略组消失
+    if (
+      (ruleOptionsEnable.VG && ruleOptionsEnable.CF前置 && autoExcludeRegex.test(proxy.name)) ||
+      (ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽 && vgRegex.test(proxy.name))
+    )
+      continue;
 
     const matchedRegions = getMatchedRegions(proxy.name);
     const isRegionProxy = matchedRegions.some(
@@ -1283,10 +1289,12 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   // --- VG / CF 前置策略组 ---
   const vgCfGroups = [];
   const vgCfGroupNames = [];
-  if (ruleOptionsEnable.VG) {
-    const allProxiesWithVg = allProxiesNames.filter((name) => vgRegex.test(name));
-    const cfProxies = allProxiesNames.filter((name) => autoExcludeRegex.test(name));
+  const cfEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.CF前置;
+  const vgHomeEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽;
+  const allProxiesWithVg = vgHomeEnabled ? allProxiesNames.filter((name) => vgRegex.test(name)) : [];
+  const cfProxies = cfEnabled ? allProxiesNames.filter((name) => autoExcludeRegex.test(name)) : [];
 
+  if (cfEnabled) {
     if (cfProxies.length > 0) {
       vgCfGroups.push({
         ...groupBaseOption,
@@ -1300,6 +1308,9 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
       });
       vgCfGroupNames.push('⚡ CF前置');
     }
+  }
+
+  if (vgHomeEnabled) {
     if (allProxiesWithVg.length > 0) {
       const homeAuto = {
         ...groupBaseOption,
@@ -1337,8 +1348,12 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     Object.assign(finalRuleProviders, svc.providers || {});
 
     const candidateProxies = svc.includeAll
-      ? ruleOptionsEnable.VG
-        ? allProxiesNames.filter((name) => !autoExcludeRegex.test(name) && !vgRegex.test(name))
+      ? ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽)
+        ? allProxiesNames.filter(
+            (name) =>
+              !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&
+              !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),
+          )
         : [...allProxiesNames]
       : svc.reject
         ? ['REJECT', 'REJECT-DROP', 'PASS']
@@ -1352,7 +1367,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
             ...(svc.direct ? ['直连'] : []),
           ];
 
-    // includeAll 组不能为空：VG 开启时若订阅全是家宽/优选节点，过滤后会是空数组，
+    // includeAll 组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，
     // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use
     const groupProxies = svc.includeAll && candidateProxies.length === 0 ? [...allProxiesNames] : candidateProxies;
 
@@ -2320,6 +2335,10 @@ function pruneUnavailableGroups(config) {
  */
 function main(config) {
   const newConfig = {};
+
+  // CF前置 是 VG家宽 的前置依赖：关闭 CF前置 时强制关闭 VG家宽，
+  // 避免只生成半套（有 VG家宽 / 🏠 家宽自动、没有 ⚡ CF前置）的策略组。
+  if (!ruleOptionsEnable.CF前置) ruleOptionsEnable.VG家宽 = false;
 
   const filteredProxies = filterAndNormalizeProxies(config);
 

@@ -160,24 +160,51 @@ const FEATURES = [
   // 选项对象的字段顺序对 mihomo 无影响，仅影响阅读顺序。
   {
     id: 'vg-switch',
-    title: 'VG 家宽 / CF前置 开关',
+    title: 'VG / CF 前置 / VG家宽 开关',
     only: 'full',
     patches: [
       {
         id: 'vg-switch',
-        why: '本 fork 独有的 VG 三类策略组总开关；默认关闭，需要时可在 Bettbox 打开',
-        marker: /以下为 VG 家宽策略配置/,
-        op: 'insertAfter',
-        anchor: '  代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）',
-        text: '\n  // 以下为 VG 家宽策略配置\n  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
-      },
-      {
-        id: 'vg-default-off',
-        why: '把已有 VG 开关从 true 收敛到 false；新同步时由 vg-switch 直接插入 false，此补丁会因 marker 命中而跳过',
-        marker: /^\s*VG: false,/m,
+        why: '本 fork 独有的 VG / CF 策略组开关；VG 是总开关，CF前置 与 VG家宽 可独立控制',
+        marker: /以下为 VG \/ CF 策略配置/,
         op: 'replace',
-        anchor: '  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
-        text: '  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+        anchor: [
+          {
+            anchor: '  代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）',
+            text: [
+              '  代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）',
+              '',
+              '  // 以下为 VG / CF 策略配置',
+              '  VG: true, // 是否启用 VG / CF 策略组（总开关）',
+              '  CF前置: true, // 是否生成 ⚡ CF前置 策略组',
+              '  VG家宽: false, // 是否生成 VG家宽 / 🏠 家宽自动 策略组',
+            ].join('\n'),
+          },
+          {
+            anchor: [
+              '  // 以下为 VG 家宽策略配置',
+              '  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+            ],
+            text: [
+              '  // 以下为 VG / CF 策略配置',
+              '  VG: true, // 是否启用 VG / CF 策略组（总开关）',
+              '  CF前置: true, // 是否生成 ⚡ CF前置 策略组',
+              '  VG家宽: false, // 是否生成 VG家宽 / 🏠 家宽自动 策略组',
+            ].join('\n'),
+          },
+          {
+            anchor: [
+              '  // 以下为 VG 家宽策略配置',
+              '  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+            ],
+            text: [
+              '  // 以下为 VG / CF 策略配置',
+              '  VG: true, // 是否启用 VG / CF 策略组（总开关）',
+              '  CF前置: true, // 是否生成 ⚡ CF前置 策略组',
+              '  VG家宽: false, // 是否生成 VG家宽 / 🏠 家宽自动 策略组',
+            ].join('\n'),
+          },
+        ],
       },
     ],
   },
@@ -286,13 +313,17 @@ const FEATURES = [
     patches: [
       {
         id: 'vg-region-filter',
-        why: '这些节点由 VG家宽 / ⚡CF前置 承载，且必须有 VG 门控，否则关闭 VG 会凭空消失',
-        marker: /ruleOptionsEnable\.VG && \(autoExcludeRegex\.test\(proxy\.name\)/,
+        why: 'CF 前置与 VG 家宽各自只排除自己的节点；任一子开关关闭时，对应节点回落到家宽/地区/其他组',
+        marker: /ruleOptionsEnable\.VG && ruleOptionsEnable\.CF前置 && autoExcludeRegex\.test\(proxy\.name\)/,
         op: 'insertBefore',
         anchor: '    const matchedRegions = getMatchedRegions(proxy.name);',
         text: [
-          '    // 仅启用 VG 时才排除家宽/优选节点，避免关闭 VG 后这些节点凭空消失',
-          '    if (ruleOptionsEnable.VG && (autoExcludeRegex.test(proxy.name) || vgRegex.test(proxy.name))) continue;',
+          '    // CF 前置与 VG 家宽分别判断，避免关闭其中一个后对应节点从所有策略组消失',
+          '    if (',
+          '      (ruleOptionsEnable.VG && ruleOptionsEnable.CF前置 && autoExcludeRegex.test(proxy.name)) ||',
+          '      (ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽 && vgRegex.test(proxy.name))',
+          '    )',
+          '      continue;',
           '',
         ].join('\n'),
       },
@@ -381,7 +412,7 @@ const FEATURES = [
     patches: [
       {
         id: 'vg-groups-build',
-        why: 'VG 三组的构造与默认代理装配',
+        why: 'CF 前置与 VG 家宽分别由子开关控制，默认代理只装配实际生成的组',
         marker: /const vgCfGroups = \[\];/,
         op: 'replace',
         anchor: [
@@ -396,10 +427,12 @@ const FEATURES = [
           '  // --- VG / CF 前置策略组 ---',
           '  const vgCfGroups = [];',
           '  const vgCfGroupNames = [];',
-          '  if (ruleOptionsEnable.VG) {',
-          '    const allProxiesWithVg = allProxiesNames.filter((name) => vgRegex.test(name));',
-          '    const cfProxies = allProxiesNames.filter((name) => autoExcludeRegex.test(name));',
+          '  const cfEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.CF前置;',
+          '  const vgHomeEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽;',
+          '  const allProxiesWithVg = vgHomeEnabled ? allProxiesNames.filter((name) => vgRegex.test(name)) : [];',
+          '  const cfProxies = cfEnabled ? allProxiesNames.filter((name) => autoExcludeRegex.test(name)) : [];',
           '',
+          '  if (cfEnabled) {',
           '    if (cfProxies.length > 0) {',
           '      vgCfGroups.push({',
           '        ...groupBaseOption,',
@@ -413,6 +446,9 @@ const FEATURES = [
           '      });',
           "      vgCfGroupNames.push('⚡ CF前置');",
           '    }',
+          '  }',
+          '',
+          '  if (vgHomeEnabled) {',
           '    if (allProxiesWithVg.length > 0) {',
           '      const homeAuto = {',
           '        ...groupBaseOption,',
@@ -445,32 +481,16 @@ const FEATURES = [
       },
       {
         id: 'vg-service-allnodes',
-        why: '「分流组添加所有节点」开启时，自动选择类组也要排除家宽/优选节点',
-        // 上游把 if/else 换成嵌套三元后，本补丁的产物是 `? ruleOptionsEnable.VG` 而非赋值语句，
-        // marker 必须跟着改，否则二次 apply 会因为「认不出自己注入的内容」而重注入并撞锚点
-        marker: /candidateProxies = svc\.includeAll\n\s*\? ruleOptionsEnable\.VG/,
+        why: '分流组的 VG/CF 过滤与 vgCfGroupNames 注入合并为一次替换，避免两条补丁争用同一段上游锚点',
+        marker: /candidateProxies = svc\.includeAll\n\s*\? ruleOptionsEnable\.VG && \(ruleOptionsEnable\.CF前置 \|\| ruleOptionsEnable\.VG家宽\)/,
         op: 'replace',
         // 上游 2026-11-12（4861619）把 if/else 链改写成嵌套三元，且把 `let` 收成 `const`。
-        // 这里保持 `const`：空组兜底不再回写这个变量，而是由 vg-service-inject 另起一个
-        // `const groupProxies` 承接（`candidateProxies` 保留 VG 过滤后的原始结果）。
-        anchor: ['    const groupProxies = svc.includeAll', '      ? [...allProxiesNames]', '      : svc.reject'],
-        text: [
-          '    const candidateProxies = svc.includeAll',
-          '      ? ruleOptionsEnable.VG',
-          '        ? allProxiesNames.filter((name) => !autoExcludeRegex.test(name) && !vgRegex.test(name))',
-          '        : [...allProxiesNames]',
-          '      : svc.reject',
-        ].join('\n'),
-      },
-      {
-        id: 'vg-service-inject',
-        why: '分流策略组注入 VG 组名，并给 includeAll 组加空组兜底',
-        // marker 只认本补丁自己注入的注释，不认上游结构（上游 2026-11-12 已把这段改成嵌套三元）
-        marker: /includeAll 组不能为空/,
-        op: 'replace',
-        // 上游 2026-11-12 起这段是嵌套三元的最后一个分支（原先是 if/else 的 else），
-        // 列表项从「单行三元 + 多行数组」变成「单个多行数组」。
+        // 一次替换同时完成三件事：按子开关过滤节点、注入 vgCfGroupNames、给空组兜底。
         anchor: [
+          '    const groupProxies = svc.includeAll',
+          '      ? [...allProxiesNames]',
+          '      : svc.reject',
+          "        ? ['REJECT', 'REJECT-DROP', 'PASS']",
           '        : [',
           "            '默认代理',",
           '            ...customGroupNames,',
@@ -481,6 +501,16 @@ const FEATURES = [
           '          ];',
         ],
         text: [
+          '    const candidateProxies = svc.includeAll',
+          '      ? ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽)',
+          '        ? allProxiesNames.filter(',
+          '            (name) =>',
+          '              !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&',
+          '              !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),',
+          '          )',
+          '        : [...allProxiesNames]',
+          '      : svc.reject',
+          "        ? ['REJECT', 'REJECT-DROP', 'PASS']",
           '        : [',
           "            '默认代理',",
           '            ...vgCfGroupNames,',
@@ -491,9 +521,22 @@ const FEATURES = [
           "            ...(svc.direct ? ['直连'] : []),",
           '          ];',
           '',
-          '    // includeAll 组不能为空：VG 开启时若订阅全是家宽/优选节点，过滤后会是空数组，',
+          '    // includeAll 组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，',
           '    // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use',
           '    const groupProxies = svc.includeAll && candidateProxies.length === 0 ? [...allProxiesNames] : candidateProxies;',
+        ].join('\n'),
+      },
+      {
+        id: 'vg-cf-dependency',
+        why: 'CF前置 是 VG家宽 的前置依赖；关闭 CF前置 时强制关闭 VG家宽，避免只生成半套策略组',
+        marker: /CF前置 是 VG家宽 的前置依赖/,
+        op: 'insertAfter',
+        anchor: '  const newConfig = {};',
+        text: [
+          '',
+          '  // CF前置 是 VG家宽 的前置依赖：关闭 CF前置 时强制关闭 VG家宽，',
+          '  // 避免只生成半套（有 VG家宽 / 🏠 家宽自动、没有 ⚡ CF前置）的策略组。',
+          '  if (!ruleOptionsEnable.CF前置) ruleOptionsEnable.VG家宽 = false;',
         ].join('\n'),
       },
       {

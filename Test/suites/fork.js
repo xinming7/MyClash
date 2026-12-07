@@ -60,9 +60,12 @@ function runForkTests(h, api, ctx = {}) {
 
   h.test('默认关闭本次精简的服务组', () => {
     if (isFull) {
-      for (const name of ['Reddit', 'PikPak', 'Patreon', 'EHentai', 'VG']) {
+      for (const name of ['Reddit', 'PikPak', 'Patreon', 'EHentai']) {
         h.assert(api.ruleOptionsEnable[name] === false, `${name} 应默认关闭`);
       }
+      h.assert(api.ruleOptionsEnable.VG === true, 'VG 总开关应默认开启');
+      h.assert(api.ruleOptionsEnable.CF前置 === true, 'CF前置 应默认开启');
+      h.assert(api.ruleOptionsEnable.VG家宽 === false, 'VG家宽 应默认关闭');
     }
   });
 
@@ -132,7 +135,7 @@ function runForkTests(h, api, ctx = {}) {
 
   h.test('VG 开启：VG 格式家宽节点归 VG家宽，不重复进家宽节点/地区组', () => {
     if (!isFull) return; // 精简版无 VG 功能
-    withOptions(api, { VG: true }, () => {
+    withOptions(api, { VG: true, CF前置: true, VG家宽: true }, () => {
       const out = api.main(vgHomeSubscription());
       const vgGroup = groupByName(out['proxy-groups'], 'VG家宽');
       const homeGroup = groupByName(out['proxy-groups'], '家宽节点');
@@ -153,7 +156,7 @@ function runForkTests(h, api, ctx = {}) {
   });
 
   h.test('VG 关闭：VG 格式家宽节点不丢失，回落进家宽节点与地区组', () =>
-    withOptions(api, { VG: false }, () => {
+    withOptions(api, { VG: false, CF前置: true, VG家宽: true }, () => {
       const out = api.main(vgHomeSubscription());
       const names = proxyNames(out.proxies);
       h.assert(
@@ -172,6 +175,46 @@ function runForkTests(h, api, ctx = {}) {
     }),
   );
 
+  h.test('关闭 CF前置：VG家宽 被强制关闭，优选/VG 节点都回落到上游组', () => {
+    if (!isFull) return;
+    withOptions(api, { VG: true, CF前置: false, VG家宽: true }, () => {
+      const cfg = vgHomeSubscription();
+      cfg.proxies.push({ ...mkCustomProxy('🇭🇰 香港 优选-01'), server: 'cf.example.com' });
+      const out = api.main(cfg);
+      h.assert(!groupByName(out['proxy-groups'], '⚡ CF前置'), '关闭 CF前置 后不应生成 ⚡ CF前置');
+      h.assert(!groupByName(out['proxy-groups'], 'VG家宽'), 'CF前置 关闭时 VG家宽 应被强制关闭');
+      h.assert(!groupByName(out['proxy-groups'], '🏠 家宽自动'), 'CF前置 关闭时 🏠 家宽自动 应被强制关闭');
+      h.assert(
+        groupByName(out['proxy-groups'], '家宽节点').proxies.some((n) => n.includes('HK-家宽-01')),
+        'VG 家宽节点应回落到上游家宽节点组',
+      );
+      h.assert(
+        groupByName(out['proxy-groups'], '香港').proxies.some((n) => n.includes('优选-01')),
+        '优选节点应回落到地区组',
+      );
+    });
+  });
+
+  h.test('只关闭 VG家宽：保留 CF前置，VG 节点回落到家宽与地区组', () => {
+    if (!isFull) return;
+    withOptions(api, { VG: true, CF前置: true, VG家宽: false }, () => {
+      const cfg = vgHomeSubscription();
+      cfg.proxies.push({ ...mkCustomProxy('🇭🇰 香港 优选-01'), server: 'cf.example.com' });
+      const out = api.main(cfg);
+      h.assert(groupByName(out['proxy-groups'], '⚡ CF前置'), 'CF前置 应保留');
+      h.assert(!groupByName(out['proxy-groups'], 'VG家宽'), 'VG家宽 不应生成');
+      h.assert(!groupByName(out['proxy-groups'], '🏠 家宽自动'), '家宽自动 不应生成');
+      h.assert(
+        groupByName(out['proxy-groups'], '家宽节点').proxies.some((n) => n.includes('HK-家宽-01')),
+        'VG 家宽节点应回落到上游家宽节点组',
+      );
+      h.assert(
+        groupByName(out['proxy-groups'], '香港').proxies.some((n) => n.includes('HK-家宽-01')),
+        'VG 家宽节点应回落到地区组',
+      );
+    });
+  });
+
   // ---------------- 特性正交性：VG × 链式代理 ----------------
   // 这两套功能都改 buildFunctionalGroups 的返回值与 main() 的装配，历史上曾互相吞噬：
   // 上游 2026-11-03 恢复链式代理后，VG 的四处载荷（返回值 / GLOBAL / 解构 / proxy-groups）
@@ -183,7 +226,7 @@ function runForkTests(h, api, ctx = {}) {
     const customApi = loadScript(scriptFile, (code) =>
       code.replace('const customizeProxies = [];', chainCustomInjection),
     );
-    withOptions(customApi, { VG: true, 链式代理: true }, () => {
+    withOptions(customApi, { VG: true, CF前置: true, VG家宽: true, 链式代理: true }, () => {
       const out = customApi.main(vgHomeSubscription());
       const global = groupByName(out['proxy-groups'], 'GLOBAL');
       const defaultGroup = groupByName(out['proxy-groups'], '默认代理');

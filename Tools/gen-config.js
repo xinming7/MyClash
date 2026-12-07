@@ -17,13 +17,13 @@
  *   数组                      → 全部作为自定义节点（写进脚本的 customizeProxies）
  *   {"custom":[...],"subscription":[...]}  → 前者是自定义节点，后者追加进订阅节点
  * 它用于校验「需要特定节点才生效」的路径：链式代理在没有任何自定义节点时会直接抛错，
- * VG 三组则要求订阅里出现「🏠 XX-家宽-NN」格式或带「优选」的节点。没有这个入口，
+ * CF 前置 / VG 家宽组则要求订阅里出现「🏠 XX-家宽-NN」格式或带「优选」的节点。没有这个入口，
  * 这两条路径永远进不了内核校验。
  *
  * 示例：
- *   node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true}'
+ *   node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true,"CF前置":true,"VG家宽":true}'
  *   node Tools/gen-config.js Script/Script.js /tmp/lite.json
- *   node Tools/gen-config.js Script/mihomoScript.js /tmp/chain.json '{"VG":true,"链式代理":true}' \
+ *   node Tools/gen-config.js Script/mihomoScript.js /tmp/chain.json '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}' \
  *     '{"custom":[{"name":"自建-落地","type":"ss","server":"c.example.com","port":443,"cipher":"aes-256-gcm","password":"x"}],
  *       "subscription":[{"name":"🏠 HK-家宽-01","type":"ss","server":"g.example.com","port":443,"cipher":"aes-256-gcm","password":"x"}]}'
  */
