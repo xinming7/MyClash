@@ -27,11 +27,35 @@ const NODES =
 
 const CASES = [
   { name: 'full-default', script: 'Script/mihomoScript.js', options: '{}', nodes: NODES },
-  { name: 'full-vg-home', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true}', nodes: NODES },
-  { name: 'full-noVG', script: 'Script/mihomoScript.js', options: '{"VG":false,"CF前置":true,"VG家宽":true}', nodes: NODES },
-  { name: 'full-noCF', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":false,"VG家宽":true}', nodes: NODES },
-  { name: 'full-minimal', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true,"极简国内外分流模式":true}' },
-  { name: 'full-chain', script: 'Script/mihomoScript.js', options: '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}', nodes: NODES },
+  {
+    name: 'full-vg-home',
+    script: 'Script/mihomoScript.js',
+    options: '{"VG":true,"CF前置":true,"VG家宽":true}',
+    nodes: NODES,
+  },
+  {
+    name: 'full-noVG',
+    script: 'Script/mihomoScript.js',
+    options: '{"VG":false,"CF前置":true,"VG家宽":true}',
+    nodes: NODES,
+  },
+  {
+    name: 'full-noCF',
+    script: 'Script/mihomoScript.js',
+    options: '{"VG":true,"CF前置":false,"VG家宽":true}',
+    nodes: NODES,
+  },
+  {
+    name: 'full-minimal',
+    script: 'Script/mihomoScript.js',
+    options: '{"VG":true,"CF前置":true,"VG家宽":true,"极简国内外分流模式":true}',
+  },
+  {
+    name: 'full-chain',
+    script: 'Script/mihomoScript.js',
+    options: '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}',
+    nodes: NODES,
+  },
   { name: 'lite', script: 'Script/Script.js', options: '{}' },
   { name: 'lite-chain', script: 'Script/Script.js', options: '{"链式代理":true}', nodes: NODES },
 ];

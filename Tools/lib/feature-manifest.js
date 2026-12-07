@@ -181,10 +181,7 @@ const FEATURES = [
             ].join('\n'),
           },
           {
-            anchor: [
-              '  // 以下为 VG 家宽策略配置',
-              '  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
-            ],
+            anchor: ['  // 以下为 VG 家宽策略配置', '  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组'],
             text: [
               '  // 以下为 VG / CF 策略配置',
               '  VG: true, // 是否启用 VG / CF 策略组（总开关）',
@@ -193,10 +190,7 @@ const FEATURES = [
             ].join('\n'),
           },
           {
-            anchor: [
-              '  // 以下为 VG 家宽策略配置',
-              '  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
-            ],
+            anchor: ['  // 以下为 VG 家宽策略配置', '  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组'],
             text: [
               '  // 以下为 VG / CF 策略配置',
               '  VG: true, // 是否启用 VG / CF 策略组（总开关）',
@@ -482,7 +476,8 @@ const FEATURES = [
       {
         id: 'vg-service-allnodes',
         why: '分流组的 VG/CF 过滤与 vgCfGroupNames 注入合并为一次替换，避免两条补丁争用同一段上游锚点',
-        marker: /candidateProxies = svc\.includeAll\n\s*\? ruleOptionsEnable\.VG && \(ruleOptionsEnable\.CF前置 \|\| ruleOptionsEnable\.VG家宽\)/,
+        marker:
+          /candidateProxies = svc\.includeAll\n\s*\? ruleOptionsEnable\.VG && \(ruleOptionsEnable\.CF前置 \|\| ruleOptionsEnable\.VG家宽\)/,
         op: 'replace',
         // 上游 2026-11-12（4861619）把 if/else 链改写成嵌套三元，且把 `let` 收成 `const`。
         // 一次替换同时完成三件事：按子开关过滤节点、注入 vgCfGroupNames、给空组兜底。
