@@ -40,17 +40,17 @@ const ruleOptionsEnable = {
   Steam: true, // Steam游戏平台
   TikTok: true, // TikTok视频平台
   Twitter: true, // Twitter社交平台
-  Reddit: true, // Reddit论坛
+  Reddit: false, // Reddit论坛
   Meta: false, // Meta服务
   Line: false, // Line通讯软件
   Netflix: true, // Netflix视频平台
   Emby: true, // Emby媒体服务
-  PikPak: true, // PikPak网盘服务
+  PikPak: false, // PikPak网盘服务
   Spotify: true, // Spotify音乐服务
   Crypto: false, // 加密货币相关服务
   PayPal: true, // PayPal支付服务
-  Patreon: true, // Patreon创作者赞助平台
-  EHentai: true, // E-Hentai网站
+  Patreon: false, // Patreon创作者赞助平台
+  EHentai: false, // E-Hentai网站
   AdBlock: true, // 广告拦截
 
   // 地区策略组
@@ -76,7 +76,7 @@ const ruleOptionsEnable = {
   代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）
 
   // 以下为 VG 家宽策略配置
-  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组
+  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组
   链式代理: false, // 是否启用链式代理（自定义节点作为落地节点，经“链式中转”策略组中转）
 };
 

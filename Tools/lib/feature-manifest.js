@@ -76,14 +76,14 @@ const FEATURES = [
   },
 
   // 2026-11-30 提交 d181bb0「Disable load balancing and several services」直接手改了
-  // 派生目标 Script/mihomoScript.js（只动全量版）把这四个开关默认值改成 false，
+  // 派生目标 Script/mihomoScript.js（只动全量版）把四个开关默认值改成 false，
   // 却没写进清单，导致 replay 报「未声明的漂移」、scheduled upstream-sync 失败。
-  // 现把这四个默认值纳入清单：上游原版仍是 true，由补丁改成 fork 想要的 false。
-  // 精简版（Script.js）没有这四个开关，故 only: 'full'。上游若把任一开关删掉，
+  // 现把这些默认值纳入清单：上游原版仍是 true，由补丁改成 fork 想要的 false。
+  // 精简版（Script.js）没有这些开关，故 only: 'full'。上游若把任一开关删掉，
   // 对应补丁会「锚点未找到」报错——届时按意图从本块删除该条即可。
   {
     id: 'toggles-default-off',
-    title: '精简策略组：负载均衡 / Meta / Line / Crypto 默认关闭（仅全量版）',
+    title: '精简策略组：负载均衡 / Meta / Line / Crypto / Reddit / PikPak / Patreon / EHentai 默认关闭（仅全量版）',
     only: 'full',
     patches: [
       {
@@ -118,6 +118,38 @@ const FEATURES = [
         anchor: '  Crypto: true, // 加密货币相关服务',
         text: '  Crypto: false, // 加密货币相关服务',
       },
+      {
+        id: 'toggle-reddit-off',
+        why: '本 fork 全量版默认关闭 Reddit 分流组',
+        marker: /Reddit: false, \/\/ Reddit论坛/,
+        op: 'replace',
+        anchor: '  Reddit: true, // Reddit论坛',
+        text: '  Reddit: false, // Reddit论坛',
+      },
+      {
+        id: 'toggle-pikpak-off',
+        why: '本 fork 全量版默认关闭 PikPak 分流组',
+        marker: /PikPak: false, \/\/ PikPak网盘服务/,
+        op: 'replace',
+        anchor: '  PikPak: true, // PikPak网盘服务',
+        text: '  PikPak: false, // PikPak网盘服务',
+      },
+      {
+        id: 'toggle-patreon-off',
+        why: '本 fork 全量版默认关闭 Patreon 分流组',
+        marker: /Patreon: false, \/\/ Patreon创作者赞助平台/,
+        op: 'replace',
+        anchor: '  Patreon: true, // Patreon创作者赞助平台',
+        text: '  Patreon: false, // Patreon创作者赞助平台',
+      },
+      {
+        id: 'toggle-ehentai-off',
+        why: '本 fork 全量版默认关闭 EHentai 分流组',
+        marker: /EHentai: false, \/\/ E-Hentai网站/,
+        op: 'replace',
+        anchor: '  EHentai: true, // E-Hentai网站',
+        text: '  EHentai: false, // E-Hentai网站',
+      },
     ],
   },
 
@@ -133,11 +165,19 @@ const FEATURES = [
     patches: [
       {
         id: 'vg-switch',
-        why: '本 fork 独有的 VG 三类策略组总开关',
-        marker: /^\s*VG: true,/m,
+        why: '本 fork 独有的 VG 三类策略组总开关；默认关闭，需要时可在 Bettbox 打开',
+        marker: /以下为 VG 家宽策略配置/,
         op: 'insertAfter',
         anchor: '  代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）',
-        text: '\n  // 以下为 VG 家宽策略配置\n  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+        text: '\n  // 以下为 VG 家宽策略配置\n  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+      },
+      {
+        id: 'vg-default-off',
+        why: '把已有 VG 开关从 true 收敛到 false；新同步时由 vg-switch 直接插入 false，此补丁会因 marker 命中而跳过',
+        marker: /^\s*VG: false,/m,
+        op: 'replace',
+        anchor: '  VG: true, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
+        text: '  VG: false, // 是否启用 VG家宽 / ⚡CF前置 / 🏠家宽自动 策略组',
       },
     ],
   },

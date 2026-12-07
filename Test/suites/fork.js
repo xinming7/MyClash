@@ -56,6 +56,16 @@ function runForkTests(h, api, ctx = {}) {
 
   const matched = (name) => api.getMatchedRegions(name).map((r) => r.name);
 
+  h.section('fork 校验 · 默认开关');
+
+  h.test('默认关闭本次精简的服务组', () => {
+    if (isFull) {
+      for (const name of ['Reddit', 'PikPak', 'Patreon', 'EHentai', 'VG']) {
+        h.assert(api.ruleOptionsEnable[name] === false, `${name} 应默认关闭`);
+      }
+    }
+  });
+
   h.test('逐字符插入零宽空格的节点名仍能匹配地区', () => {
     h.assert(matched('台\u200B湾 02').includes('台湾'), '台\u200B湾 应识别为台湾');
     h.assert(matched('香\u200B港 03').includes('香港'), '香\u200B港 应识别为香港');
