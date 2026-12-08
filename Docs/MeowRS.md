@@ -72,7 +72,7 @@ meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生
 - **trojan + WebSocket 的节点会被丢弃**：meow 的 trojan 只实现 TLS+TCP，`ws-opts` 会被静默忽略、按纯 TLS 连接，服务端直接回 400，没有任何一条能通（实测同一份订阅 73 个全失败，mihomo 侧 59 个正常）。所以这类节点在脚本侧就剔除了——如果你的机场以 trojan+ws 为主，meow 下可用的节点会明显变少，这种情况请继续用 mihomo 内核。
 - **手机端协议面还需确认**：`meow-android` 的说明里只列了 Shadowsocks / Trojan / AnyTLS / Direct。若你的订阅以 VLESS 或 Hysteria2 为主，建议先在真机上验证再决定是否切换。
 - **`ws` 节点的 early data 被关掉**：meow 会把 early data 写进 `Sec-WebSocket-Protocol` 又按子协议规则校验，服务器不回就整条连接失败，所以 meow 版把所有 ws 节点的 `max-early-data` 置 0。代价是每个连接多一个往返，换连接可用。
-- **`hysteria2` + `ech-opts` 的节点会被丢弃**：meow 对这类节点不支持 ECH，其它协议的 ECH 仍可用。
+- **`hysteria2` 的 `ech-opts` / `auth` 会被处理掉，节点保留**：meow 不支持 hysteria2 的 ECH，且只认 `password` 不认 mihomo 的 `auth` 别名——这两个字段命中时 meow 会**整条丢弃节点**。meow 版脚本会在生成期删掉 `ech-opts`、把 `auth` 映射成 `password`，所以节点能保住；其它协议的 ECH 仍然可用。（`up-speed`/`down-speed` 这类写法 meow 也不认，但只告警、不影响连接。）
 - **规则指向不存在的策略组时，meow 只告警不报错**：该条规则会被跳过，流量落到后面的规则。本仓库已在生成时保证引用自洽（空组补 `REJECT`），自行改配置时请注意。
 - **`meow -t` 不能当作「能用」的判据**：它只做离线校验，`nameserver-policy` 这类致命项检不出来。改完配置请真的启动一次。
 - **控制面板需要自己装**：mihomo 会按 `external-ui-url` 自动下载面板 zip，meow **不会下载**（字段被接受但不执行）。需要 Web 面板时，自己下载 zashboard 等面板解压到 `external-ui` 指向的目录（默认 `ui`，位于 meow 的 home 目录下），再访问 `http://<控制器地址>/ui`。

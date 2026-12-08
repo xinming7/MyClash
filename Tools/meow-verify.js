@@ -101,6 +101,9 @@ const ALLOWED_WARNINGS = [
   // 所以匹配串只取不含数字的片段。
   'path-in-bundle', // rule-provider 的 mihomo 专有键，meow 静默忽略
   'runs BBR', // hysteria2 的 `up`：meow 固定 BBRv2，无 Brutal
+  // hysteria2 的 `up-speed`/`down-speed`：部分机场的写法，meow 只认 `up`/`down`
+  // （实证 #27），纯告警，不影响连接
+  'down-speed, up-speed',
 ];
 
 const ANSI = /\x1b\[[0-9;]*m/g;

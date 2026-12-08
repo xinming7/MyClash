@@ -253,6 +253,65 @@ function runMeowTests(h, api, ctx = {}) {
     h.assert(!('ech-opts' in hy), 'ech-opts 仍存在');
   });
 
+  // 实证 #27：订阅里用 mihomo 的 `auth` 别名传 hysteria2 密码，
+  // meow 的 parse_hysteria2 只读 `password`，否则整条节点 missing password 被丢。
+  const withAuth = build({
+    proxies: [
+      ...fx.typicalSubscription().proxies,
+      {
+        name: '🇯🇵 日本-HY2-AUTH',
+        type: 'hysteria2',
+        server: 'h2a.example.com',
+        port: 443,
+        auth: 'auth-secret-uuid',
+        'up-speed': '500',
+        'down-speed': '500',
+        'ech-opts': { enable: true, 'query-server-name': 'cloudflare-ech.com' },
+      },
+      {
+        name: '🇯🇵 日本-HY2-BOTH',
+        type: 'hysteria2',
+        server: 'h2b.example.com',
+        port: 443,
+        password: 'real-password',
+        auth: 'should-not-win',
+      },
+    ],
+  });
+
+  h.test('hysteria2 的 auth 被映射成 password 并删除 auth（否则节点被丢弃）', () => {
+    const hy = (withAuth.proxies || []).find((p) => p.name === '🇯🇵 日本-HY2-AUTH');
+    h.assert(hy, '带 auth 的节点不应被丢弃');
+    h.assertEqual(hy.password, 'auth-secret-uuid', 'auth 未映射为 password');
+    h.assert(!('auth' in hy), 'auth 应已删除');
+  });
+
+  h.test('已有 password 时不会被 auth 覆盖', () => {
+    const hy = (withAuth.proxies || []).find((p) => p.name === '🇯🇵 日本-HY2-BOTH');
+    h.assert(hy, '节点不应被丢弃');
+    h.assertEqual(hy.password, 'real-password', 'password 不应被 auth 覆盖');
+    h.assert(!('auth' in hy), 'auth 应已删除');
+  });
+
+  h.test('auth 映射后节点数与策略组引用仍完整', () => {
+    const groups = withAuth['proxy-groups'] || [];
+    const empty = groups.filter((g) => (g.proxies || []).length === 0).map((g) => g.name);
+    h.assert(empty.length === 0, `空组：${empty.join(', ')}`);
+    const known = new Set([
+      ...groups.map((g) => g.name),
+      ...(withAuth.proxies || []).map((p) => p.name),
+      'DIRECT',
+      'REJECT',
+      'REJECT-DROP',
+      'PASS',
+      'GLOBAL',
+      'COMPATIBLE',
+    ]);
+    for (const g of groups) {
+      for (const m of g.proxies || []) h.assert(known.has(m), `组 ${g.name} 引用了不存在的 ${m}`);
+    }
+  });
+
   // ws + max-early-data：meow 会把它当子协议校验，服务器不回就整条连接失败
   const withWsEarly = build({
     proxies: [

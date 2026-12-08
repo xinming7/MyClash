@@ -1040,9 +1040,15 @@ function filterAndNormalizeProxies(config) {
     }
   }
 
-  // meow 的 hysteria2 不支持 ECH：去掉该字段，避免整条节点被内核丢弃
+  // meow 的 hysteria2 不支持 ECH：去掉该字段，避免整条节点被内核丢弃；
+  // 同时把 mihomo 的 `auth` 别名补成 `password`（meow 只读 password，见实证 #27）
   for (const proxy of filteredProxies) {
-    if (String(proxy.type ?? '').toLowerCase() === 'hysteria2') delete proxy['ech-opts'];
+    if (String(proxy.type ?? '').toLowerCase() !== 'hysteria2') continue;
+    delete proxy['ech-opts'];
+    if (proxy['password'] == null && proxy['auth'] != null) {
+      proxy['password'] = proxy['auth'];
+    }
+    delete proxy['auth'];
   }
 
   if (!filteredProxies.length) {

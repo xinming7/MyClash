@@ -72,6 +72,8 @@ const REQUIRED = [
   { id: 'dns-key-strip', re: /delete newConfig\['dns'\]\['cache-algorithm'\];/ },
   // dns 段带 fake-ip-range6，TUN 必须同时有 inet6-address，否则双栈全部超时（实证 #22）
   { id: 'tun-inet6-address', re: /'inet6-address': \['fdfe:dcba:9876::1\/126'\],/ },
+  // 订阅用 mihomo 的 `auth` 传 hysteria2 密码，meow 只读 password（实证 #27）
+  { id: 'hysteria2-auth-to-password', re: /proxy\['password'\] = proxy\['auth'\];/ },
 ];
 
 const C = {

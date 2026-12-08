@@ -47,6 +47,7 @@
 | 24  | `default-nameserver` 带加密方案（`tls://` / `https://`）                                                                                                                       | **只有 hostname 会硬错误**：`tls://dns.google` → `bootstrap root cannot carry a hostname that itself needs resolving`；**IP 字面量允许**（`tls://223.5.5.5`、`https://1.12.12.12/dns-query` 都 exit 0） | 允许（存在 bootstrap 环路风险）                       | v0.30.0 四组对照：`tls://223.5.5.5` exit 0、`tcp://223.5.5.5` exit 0、`tls://dns.google` exit 1、`https://cloudflare-dns.com` exit 1。官方文档表格写「`default-nameserver: tls://...` → Hard error」是**过度概括**，源码 `crates/meow-dns/src/resolver.rs` 的 `DefaultNameserverNotPlain` 只在 `needs_bootstrap()`（即条目本身是 hostname）时触发。**本仓库产物三条全是 IP 字面量，安全，无需改** |
 | 25  | `MATCH` 之后的规则                                                                                                                                                             | **永不命中**（与 mihomo 相同：MATCH 是终止规则）                                                                                                                                                        | 同样永不命中                                          | 本仓库两版脚本的 `rules` 末两条是 `MATCH,xxx` + `NETWORK,UDP,REJECT`，后者永远不可达。实测把这两条对调后 meow 能正常解析 `NETWORK`，即若想让「拒绝 UDP」真正生效就得前移；但那会改变分流行为（未命中 UDP 全被拒，影响 QUIC/游戏/语音），且偏离上游语义，**决定不动**                                                                                                                              |
 | 26  | 产物中的 `nameserver-policy` / `fake-ip-filter` 用 `rule-set:`                                                                                                                 | 按 rule-provider 解析；**`ipcidr` provider 是硬错误**                                                                                                                                                   | 同                                                    | 已核对：被引用的 6 个 provider（private/douyin/cn/fakeip_filter/googlefcm/custom_fakeip_filter）全部 `behavior: domain`；`custom_direct_ip`（ipcidr）只在 `rules` 里用、不进 DNS，因此安全。**新增任何 `ipcidr` provider 时别放进 `nameserver-policy`**                                                                                                                                           |
+| 27  | hysteria2 用 mihomo 的 `auth` 别名传密码                                                                                                                                       | **整条节点被丢弃**（`hysteria2[x]: missing password`）；strict 下是硬错误                                                                                                                               | 支持 `auth`（mihomo 认）                              | 实测某订阅 22 个 hysteria2 全部用 `auth`：meow 非 strict 下逐条 WARN 丢弃并留下 22 条悬空组引用，strict 下整份配置拒绝加载；mihomo `-t` 对同一份配置 successful。源码 `crates/meow-config/src/proxy_parser.rs` 的 `parse_hysteria2` 只读 `password`。另有 `up-speed`/`down-speed` 也是 meow 不认的写法（它只认 `up`/`down`），但纯告警。修复：生成期 `auth`→`password`                            |
 
 > 注意 #18：meow-android 的 README 把协议面写成 **Shadowsocks / Trojan / AnyTLS / Direct**，比桌面内核窄。若目标是手机端，VLESS / VMess / Hysteria2 是否可用必须先真机确认，这会直接决定"这份配置对手机端还剩多少价值"。
 
@@ -196,12 +197,16 @@
 - **备选**：删空组 + 把引用它的组内成员与规则 target 改指 `默认代理`。**不推荐**：自动改指会静默改变分流归属
 - **影响**：这是 meow 版**唯一需要新增逻辑**的地方（约 15-25 行），其余都是删/改字面量。必须配断言（§8）
 
-### M11 `meow-proxy-field-sanitize` — hysteria2 去掉 `ech-opts`
+### M11 `meow-proxy-field-sanitize` — hysteria2 去掉 `ech-opts`、`auth` 补成 `password`
 
 - **位置**：`filterAndNormalizeProxies` 里 `const filteredProxies = normalizedProxies.map(...)` 之后
-- **原因**：实证 #11。meow 的 hysteria2 不支持 `ech-opts`，命中即**整条节点被丢弃**（其它协议的 ECH 可用）。这条不看脚本常量、看订阅内容——任何带 `ech-opts` 的 hysteria2 节点都会中招
-- **改法**：在节点标准化之后对 hysteria2 节点 `delete proxy['ech-opts']`，保留节点
-- **影响**：中。删字段 vs 丢节点的取舍明确选前者；这条是**唯一依赖订阅数据**的适配点，真实订阅（320 节点）实测命中 1 个（`中国-HY2-69`）
+- **原因**：
+  - 实证 #11：meow 的 hysteria2 不支持 `ech-opts`，命中即**整条节点被丢弃**（其它协议的 ECH 可用）
+  - 实证 #27：部分机场用 mihomo 的 `auth` 别名传 hysteria2 密码，meow 的 `parse_hysteria2` **只读 `password`**，命中即整条节点 `missing password` 被丢弃（strict 下整份配置拒绝加载）
+  - 这两条都**不看脚本常量、看订阅内容**——任何带这些字段的 hysteria2 节点都会中招
+- **改法**：在节点标准化之后，对 hysteria2 节点：①`delete proxy['ech-opts']`；②若 `password` 为空且有 `auth`，则 `password = auth`；③`delete proxy['auth']`
+- **影响**：中。删字段 / 映射字段 vs 丢节点，明确选前者。真实订阅实测：`ech-opts` 命中 22 个、`auth` 命中 22 个（同一批节点），修复前这 22 个 hysteria2 全部不可用且留下 22 条悬空组引用；修复后 184 个节点全部被内核接受（含 22 个 hysteria2），内核对象从 207 升到 229
+- **附带**：`up-speed`/`down-speed` 同样是 meow 不认的写法（它只认 `up`/`down`），但**纯告警不影响连接**，已在 `meow-verify.js` 的告警白名单里放行，不做删改（删了反而丢失信息）
 
 ### M12 `meow-ws-no-early-data` — ws 节点把 `max-early-data` 置 0
 

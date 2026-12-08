@@ -306,23 +306,32 @@ const MEOW_FEATURES = [
   },
   {
     id: 'meow-proxy-field-sanitize',
-    title: 'hysteria2 去掉 ech-opts（否则整条节点被丢弃）',
+    title: 'hysteria2 去掉 ech-opts、auth 补成 password',
     only: 'meow',
     patches: [
       {
         id: 'meow-hysteria2-no-ech',
         why:
           "meow 的 hysteria2 不支持 'ech-opts'，命中即整条节点丢弃（实证 #11）；" +
-          '删字段比丢节点划算，其它协议的 ECH 仍然保留',
-        marker: /delete proxy\['ech-opts'\];/,
+          '删字段比丢节点划算，其它协议的 ECH 仍然保留。' +
+          '另有 `auth`：部分机场（如本次实测的订阅）用 mihomo 的 `auth` 别名传 hysteria2 密码，' +
+          'meow 的 parse_hysteria2 只读 `password`，结果 22 个节点全部 missing password 被丢弃（实证 #27），' +
+          '这里把 `auth` 映射成 `password` 再删掉 `auth`',
+        marker: /delete proxy\['auth'\];/,
         op: 'insertAfter',
         anchor:
           'const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, normalizedProxyNames));',
         text: [
           '',
-          '  // meow 的 hysteria2 不支持 ECH：去掉该字段，避免整条节点被内核丢弃',
+          '  // meow 的 hysteria2 不支持 ECH：去掉该字段，避免整条节点被内核丢弃；',
+          '  // 同时把 mihomo 的 `auth` 别名补成 `password`（meow 只读 password，见实证 #27）',
           '  for (const proxy of filteredProxies) {',
-          "    if (String(proxy.type ?? '').toLowerCase() === 'hysteria2') delete proxy['ech-opts'];",
+          "    if (String(proxy.type ?? '').toLowerCase() !== 'hysteria2') continue;",
+          "    delete proxy['ech-opts'];",
+          "    if (proxy['password'] == null && proxy['auth'] != null) {",
+          "      proxy['password'] = proxy['auth'];",
+          '    }',
+          "    delete proxy['auth'];",
           '  }',
         ].join('\n'),
       },
