@@ -66,10 +66,13 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
 | mihomo  | 绝大多数 mihomo 内核客户端 | `mihomoScript.js` / `Script.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`               |
 | Concord | FlClash 新内核             | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
 | Meow-RS | Meow（meow-rs 内核的客户端） | `meowScript.js`（`Config/` 暂无静态配置，需用脚本生成）                                      |
+| Honk    | BoxProxy Honk（Android eBPF 透明代理） | `Honk/config.dae`（由 `mihomoConfig.yaml` 手工转换，**需自行填订阅**）                       |
 
 FlClash 新版已切换为 Concord 内核，Concord 不读取的参数已从 concord 版本中移除。导入步骤、可配置项以及与 mihomo 的行为差异，见 **[FlClash（Concord 内核）使用说明](/Docs/FlClashConcord.md)**。
 
 Meow 的内核（meow-rs）**不执行 JS 覆写脚本**，只能导入 YAML：请把 `meowScript.js` 交给支持脚本模式的客户端（如 SubStore、Clash Party 的覆写功能），或用 `node Tools/meow-emit.js` 把订阅洗成 YAML 后再导入 Meow。meow 版会剔除 openvpn 等不支持的节点与 trojan+ws 节点（meow 的 trojan 只有 TLS+TCP，这类节点下发后必然连不上）、删除 QUIC 屏蔽规则，差异见 **[Meow-RS 使用说明](/Docs/MeowRS.md)**。
+
+Honk（dae 系内核）**同样不执行 JS 覆写脚本**，配置格式是 `.dae` 而非 YAML，且没有 rule-provider 机制：`Honk/config.dae` 是把 `mihomoConfig.yaml` 的策略组与路由**重新翻译**成 `.dae` 的产物，`.mrs` 规则集一律换成 `Wcoom/honk-rules-dat` 的 `merged-*` geo 桶。差异逐项列在 **[Honk 转换说明](/Honk/CONVERSION.md)**。**它不是可直接导入的放之四海皆准的配置，订阅必须自己填**，且只能在已 Root、内核 ≥ Linux 6.1 的 ARM64 安卓上配合 BoxProxy Honk 使用。
 
 ---
 

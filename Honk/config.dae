@@ -1,0 +1,505 @@
+# Honk for Android 配置 —— 由 Config/mihomoConfig.yaml 转换而来
+#
+# 逐项对照与「无法平移」的说明见同目录 CONVERSION.md。
+# 源文件未做任何修改。
+#
+# 首次使用必须处理：
+#   1) 在 subscription { } 中填入你的订阅链接（对应源 proxy-providers.provider1）
+#   2) 确认 geosite.dat / geoip.dat 已在 global.data_dir 下
+#   3) 本文件部署为 /data/user/0/com.boxproxy.honk/files/box/honk/config.dae
+
+global {
+  tproxy_port: 12345
+  log_level: info
+  wan_interface: auto
+  auto_config_kernel_parameter: true
+  # 源配置靠 fake-ip 让域名参与分流；honk 没有 fake-ip，用 domain++ 嗅探 SNI 达到同一目的
+  dial_mode: domain++
+  tcp_check_url: 'https://www.apple.com/library/test/success.html', 'https://cp.cloudflare.com/generate_204'
+  tcp_check_http_method: HEAD
+  udp_check_dns: 'dns.google:53', '1.1.1.1:53'
+  check_interval: 600s
+  check_tolerance: 50ms
+  tls_implementation: utls
+  utls_imitate: chrome_auto
+  allow_insecure: false
+  nfqueue_enable: false
+  # Android 没有 /etc/resolv.conf，主备直连 DNS 保证切网不失联
+  bootstrap_resolver: '223.5.5.5:53'
+  fallback_resolver: '119.29.29.29:53'
+  data_dir: '/data/user/0/com.boxproxy.honk/files/box/honk/data'
+  preconnect_node_count: 2
+  udp_warm_node_count: 2
+  store_subscribe: true
+}
+
+# ── 订阅（对应源 proxy-providers.provider1）─────────────────────────────────
+# 填入链接后取消注释。route: direct 等价于源里的 proxy: DIRECT（拉订阅不走代理）。
+# 注意：honk 没有 additional-prefix / exclude-filter，
+#       源里的「p1 | 」前缀和那一长串机场广告节点过滤正则无法平移。
+# subscription {
+#   provider1: 'https://你的订阅链接' {
+#     interval: 86400s
+#     route: direct
+#     cache: true
+#   }
+# }
+
+# ── 静态节点（对应源 proxies 里 5 个「🇨🇳 直连 | *」）────────────────────────
+# honk 没有 direct 类型节点，也没有 ip-version 变体，直连统一用内置 direct 出站，
+# 所以这一节默认为空。需要自定义节点时按下面格式添加：
+# node {
+#   '我的节点': 'vless://uuid@host:443?encryption=none&security=tls&sni=host'
+# }
+
+group {
+  # ══ 主控与自动组（源 默认代理 / 手动选择 / 自动选择 / 负载均衡）══════════
+  默认代理 {
+    policy: select
+    filter: group('香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '手动选择', '自动选择', '负载均衡', '其他节点')
+    default: '香港'
+  }
+  # 源 include-all + exclude-type: DIRECT —— honk 里不写 filter 即包含全部节点，
+  # direct / block 不是池内成员，因此不需要额外排除。
+  手动选择 {
+    policy: select
+  }
+  自动选择 {
+    policy: urltest
+    filter: !name('direct', 'block')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  # 源为 load-balance + sticky-sessions；honk 的 loadbalance 是纯轮询、无粘性，
+  # 同一站点的连续连接会换节点导致登录态失效（见 CONVERSION.md「已知差异」）。
+  负载均衡 {
+    policy: loadbalance
+    filter: !name('direct', 'block')
+  }
+
+  # ══ 地区组（源 HK/JP/US/SG/TW_filter，环视已改写为 Rust regex 等价写法）══
+  香港-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(🇭🇰|香港|(^|[^A-Za-z])HKG?([^A-Za-z]|$)|hong\s*kong)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  香港 {
+    policy: select
+    filter: name(regex: '(?i)(🇭🇰|香港|(^|[^A-Za-z])HKG?([^A-Za-z]|$)|hong\s*kong)')
+    filter: group('香港-自动选择')
+    default: '香港-自动选择'
+  }
+  日本-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(🇯🇵|日本|东京|大阪|京都|(^|[^A-Za-z])JPN?([^A-Za-z]|$)|japan)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  日本 {
+    policy: select
+    filter: name(regex: '(?i)(🇯🇵|日本|东京|大阪|京都|(^|[^A-Za-z])JPN?([^A-Za-z]|$)|japan)')
+    filter: group('日本-自动选择')
+    default: '日本-自动选择'
+  }
+  美国-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(^|[^A-Za-z])USA?([^A-Za-z]|$)|america|united\s*states)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  美国 {
+    policy: select
+    filter: name(regex: '(?i)(🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(^|[^A-Za-z])USA?([^A-Za-z]|$)|america|united\s*states)')
+    filter: group('美国-自动选择')
+    default: '美国-自动选择'
+  }
+  新加坡-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(🇸🇬|新加坡|狮城|(^|[^A-Za-z])SGP?([^A-Za-z]|$)|singapore)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  新加坡 {
+    policy: select
+    filter: name(regex: '(?i)(🇸🇬|新加坡|狮城|(^|[^A-Za-z])SGP?([^A-Za-z]|$)|singapore)')
+    filter: group('新加坡-自动选择')
+    default: '新加坡-自动选择'
+  }
+  台湾-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(🇹🇼|台湾|台北|高雄|(^|[^A-Za-z])TWN?([^A-Za-z]|$)|taiwan)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  台湾 {
+    policy: select
+    filter: name(regex: '(?i)(🇹🇼|台湾|台北|高雄|(^|[^A-Za-z])TWN?([^A-Za-z]|$)|taiwan)')
+    filter: group('台湾-自动选择')
+    default: '台湾-自动选择'
+  }
+
+  # ══ 倍率 / 家宽 / 其他（源 low_filter / high_filter / home_filter / exclude_filter）
+  #    源正则用了 (?<!...) 与嵌套环视，Rust regex 不支持，此处按语义重写为保守版本。
+  低倍率节点-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(低倍|免费|\bfree\b|(^|[^0-9.])0(\.[0-5])?\s*([×x✕X]|倍))')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  低倍率节点 {
+    policy: select
+    filter: name(regex: '(?i)(低倍|免费|\bfree\b|(^|[^0-9.])0(\.[0-5])?\s*([×x✕X]|倍))')
+    filter: group('低倍率节点-自动选择')
+    default: '低倍率节点-自动选择'
+  }
+  高倍率节点-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)([2-9]|[1-9][0-9]+)(\.[0-9]+)?\s*(倍|[×x✕X])')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  高倍率节点 {
+    policy: select
+    filter: name(regex: '(?i)([2-9]|[1-9][0-9]+)(\.[0-9]+)?\s*(倍|[×x✕X])')
+    filter: group('高倍率节点-自动选择')
+    default: '高倍率节点-自动选择'
+  }
+  家宽节点-自动选择 {
+    policy: urltest
+    filter: name(regex: '(?i)(家宽|住宅|原生\s*IP|家庭宽带|\bISP\b|\bRES\b|residential)')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  家宽节点 {
+    policy: select
+    filter: name(regex: '(?i)(家宽|住宅|原生\s*IP|家庭宽带|\bISP\b|\bRES\b|residential)')
+    filter: group('家宽节点-自动选择')
+    default: '家宽节点-自动选择'
+  }
+  # 源 exclude_filter = 「不属于任何地区」；honk 里用「取反 + 与」合并成一条，
+  # 不能写成两条 filter 行 —— 分开写会按 OR 合并，等于全部命中。
+  其他节点-自动选择 {
+    policy: urltest
+    filter: !name(regex: '(?i)(🇭🇰|香港|(^|[^A-Za-z])HKG?([^A-Za-z]|$)|hong\s*kong|🇯🇵|日本|东京|大阪|京都|(^|[^A-Za-z])JPN?([^A-Za-z]|$)|japan|🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(^|[^A-Za-z])USA?([^A-Za-z]|$)|america|united\s*states|🇸🇬|新加坡|狮城|(^|[^A-Za-z])SGP?([^A-Za-z]|$)|singapore|🇹🇼|台湾|台北|高雄|(^|[^A-Za-z])TWN?([^A-Za-z]|$)|taiwan)') && !name('direct', 'block')
+    tolerance: 50
+    idle_timeout: 600
+  }
+  其他节点 {
+    policy: select
+    filter: !name(regex: '(?i)(🇭🇰|香港|(^|[^A-Za-z])HKG?([^A-Za-z]|$)|hong\s*kong|🇯🇵|日本|东京|大阪|京都|(^|[^A-Za-z])JPN?([^A-Za-z]|$)|japan|🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(^|[^A-Za-z])USA?([^A-Za-z]|$)|america|united\s*states|🇸🇬|新加坡|狮城|(^|[^A-Za-z])SGP?([^A-Za-z]|$)|singapore|🇹🇼|台湾|台北|高雄|(^|[^A-Za-z])TWN?([^A-Za-z]|$)|taiwan)') && !name('direct', 'block')
+    filter: group('其他节点-自动选择')
+    default: '其他节点-自动选择'
+  }
+
+  # ══ 业务分流组（源 proxy-groups 里的 23 个专属组）══════════════════════
+  #    proxies_default 型 = 13 个代理候选；proxies_direct 型额外多一个 direct
+  FCM {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: direct
+  }
+  YouTube {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Google {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  AI {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '美国'
+  }
+  GitHub {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Microsoft {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  Apple {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  Telegram {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Steam {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  TikTok {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '日本'
+  }
+  Twitter {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Reddit {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Meta {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Line {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Netflix {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '默认代理'
+  }
+  Emby {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  PikPak {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  Spotify {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+  Crypto {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '日本'
+  }
+  PayPal {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '美国'
+  }
+  Patreon {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    default: '香港'
+  }
+  EHentai {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '美国'
+  }
+  # 源 AdBlock 的候选是 ['REJECT','REJECT-DROP','PASS']，honk 只有 block
+  AdBlock {
+    policy: select
+    filter: name('block')
+    default: block
+  }
+  漏网之鱼 {
+    policy: select
+    filter: group('默认代理', '手动选择', '自动选择', '负载均衡', '香港', '日本', '美国', '新加坡', '台湾', '低倍率节点', '高倍率节点', '家宽节点', '其他节点')
+    filter: name('direct')
+    default: '默认代理'
+  }
+}
+
+# ── DNS（源 dns: 段）────────────────────────────────────────────────────
+# 源用 fake-ip + nameserver-policy + rule-set:cn 分流；honk 没有 fake-ip，
+# 改为按 qname 选上游：国内域名走国内 UDP，其余走经代理的 DoH。
+dns {
+  upstream {
+    alidns: 'udp://223.5.5.5:53'
+    dnspod: 'udp://119.29.29.29:53'
+    bytedance: 'udp://180.184.1.1:53'
+    google_doh: 'https://dns.google/dns-query' -> 默认代理
+  }
+  routing {
+    request {
+      # 源 nameserver-policy 里抖音走 180.184.x.x（字节 DNS）
+      qname(geosite: merged-douyin) -> bytedance
+      # 源 nameserver-policy 里 rule-set:cn → chinaDNS（阿里 + 腾讯）
+      qname(geosite: merged-cn) -> alidns
+      qname(geosite: merged-cn-mirror) -> dnspod
+      # 私有域名/内网 → 国内 DNS，避免绕代理
+      qname(geosite: private) -> alidns
+      # 其余（等价源 nameserver 的 1.1.1.1#默认代理 / dns.google#默认代理）
+      fallback: google_doh
+    }
+  }
+  use_host: true
+  optimistic_cache: true
+  max_cache_size: 10000
+}
+
+# ── 路由（源 rules: 段）──────────────────────────────────────────────────
+routing {
+  # 1) 广告拦截              ← RULE-SET,category-ads,AdBlock
+  domain(geosite: merged-ads) -> AdBlock
+  dip(geoip: merged-ads-ip) -> AdBlock
+
+  # 2) 自有规则集下载域名直连  ← 源 prefixRules 的 3 条 DOMAIN,...,直连
+  domain(full: v6.gh-proxy.org) -> direct
+  domain(full: gh-proxy.org) -> direct
+  domain(full: static-file-global.353355.xyz) -> direct
+
+  # 3) 自定义规则集（源 custom_proxy / custom_direct / custom_direct_ip）
+  #    已从 xinming7/ruleset-builder 的 main 分支源 YAML 逐条内联
+  domain(full: services.googleapis.cn) -> 默认代理
+  domain(full: web.fscloud.app) -> 默认代理
+
+  domain(full: proxy.api.030101.xyz) -> direct
+  domain(full: bilibili.zp0.top) -> direct
+  domain(full: resolve-dl.cloud.blackmagicdesign.com) -> direct
+  domain(full: updates.cdn-apple.com) -> direct
+  domain(full: ccmdls.adobe.com) -> direct
+  domain(full: s1.4dv.ai) -> direct
+  domain(full: bot.lsposed.org) -> direct
+  domain(full: pool.ntp.org) -> direct
+  domain(full: ntp.aliyun.com) -> direct
+  domain(suffix: ghfast.top) -> direct
+  domain(suffix: gh-proxy.org) -> direct
+  domain(suffix: decrypt.day) -> direct
+  domain(suffix: xiaomi.net) -> direct
+  domain(suffix: xiaomi.com) -> direct
+  domain(suffix: macked.app) -> direct
+  domain(suffix: time.is) -> direct
+  domain(suffix: mediafire.com) -> direct
+  domain(suffix: viccovlog.com) -> direct
+  domain(suffix: xinming.cc.cd) -> direct
+  domain(suffix: xinming.dpdns.org) -> direct
+  domain(suffix: bmxinming.ccwu.cc) -> direct
+  domain(suffix: bmxm.de5.net) -> direct
+  domain(suffix: qlq.us.ci) -> direct
+  dip(103.14.76.98/32) -> direct
+
+  # 4) Android 必备：USB 共享 / 热点不被劫持（源无此项，honk 模板要求）
+  pname('dnsmasq') -> direct(must)
+  sip(192.168.42.0/24) -> direct(must)
+
+  # 5) 私有网络直连          ← RULE-SET,private / private_ip
+  #    保留 53 端口，让 honk 继续接管 DNS
+  dip(geoip: private) && !dport(53) -> direct(must)
+
+  # 6) 国内直连              ← geolocation-cn / games_cn / games_download_cn /
+  #                            synology / nvidia_cn / apple_cn / microsoft_cn / cn
+  domain(geosite: geolocation-cn) -> direct
+  domain(geosite: merged-cn-mirror) -> direct
+  domain(geosite: category-games-cn) -> direct
+  domain(geosite: synology) -> direct
+  domain(geosite: nvidia) -> direct
+  domain(geosite: apple-cn) -> direct
+  domain(full: fsend.cn) -> direct
+  domain(full: international-gfe.download.nvidia.com) -> direct
+  domain(suffix: ctaiot.com) -> direct
+
+  # 7) 禁用国外 QUIC         ← AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip)))))),REJECT
+  l4proto(udp) && dport(443) && !domain(geosite: merged-cn) && !dip(geoip: cn) -> block
+
+  # 8) 海外专属服务          ← 源代理段的一串 RULE-SET
+  domain(geosite: merged-googlefcm) -> FCM
+  domain(geosite: merged-youtube) -> YouTube
+  domain(geosite: merged-google) -> Google
+  domain(geosite: merged-ai) -> AI
+  domain(full: cdn.usefathom.com) -> AI
+  domain(suffix: intercom.io) -> AI
+  domain(suffix: intercomcdn.com) -> AI
+  domain(geosite: merged-github) -> GitHub
+  domain(geosite: merged-microsoft) -> Microsoft
+  domain(geosite: merged-apple) -> Apple
+  domain(geosite: merged-telegram) -> Telegram
+  domain(geosite: merged-steam) -> Steam
+  domain(geosite: merged-tiktok) -> TikTok
+  domain(geosite: merged-twitter) -> Twitter
+  domain(geosite: merged-facebook) -> Meta
+  domain(geosite: merged-social-other) -> Reddit
+  domain(geosite: merged-netflix) -> Netflix
+  domain(geosite: merged-emby) -> Emby
+  domain(geosite: merged-pikpak) -> PikPak
+  domain(geosite: merged-spotify) -> Spotify
+  domain(geosite: merged-tech-other) -> Crypto
+  # 源 RULE-SET,geolocation-!cn,默认代理
+  domain(geosite: merged-overseas) -> 默认代理
+
+  # 大陆全量域名直连（7 源融合，已扣减海外核心域）。
+  # 必须放在所有海外专属桶之后：merged-* 各桶之间仍有少量重叠（实测 merged-apple 有 4 条落进 merged-cn）。
+  domain(geosite: merged-cn) -> direct
+
+  # 9) IP 分流（置于域名规则之后，保证 SNI 优先）← cn_ip / *_ip
+  dip(geoip: cn) -> direct
+  dip(geoip: merged-google-ip) -> Google
+  dip(geoip: merged-googlefcm-ip) -> FCM
+  dip(geoip: merged-youtube-ip) -> YouTube
+  dip(geoip: merged-telegram-ip) -> Telegram
+  dip(geoip: merged-twitter-ip) -> Twitter
+  dip(geoip: merged-facebook-ip) -> Meta
+  dip(geoip: merged-netflix-ip) -> Netflix
+  dip(geoip: merged-spotify-ip) -> Spotify
+  dip(geoip: merged-overseas-ip) -> 默认代理
+
+  # 10) 兜底                ← MATCH,漏网之鱼
+  fallback: 漏网之鱼
+}
+
+experimental {
+  clash_api {
+    external_controller: '127.0.0.1:9090'
+    external_ui: 'zashboard'
+    secret: ''
+    default_mode: Rule
+  }
+  native_api {
+    enabled: true
+    listen: '127.0.0.1:9527'
+    allow_anonymous_loopback: true
+    config_write: true
+    ui: 'embedded'
+  }
+  cache_file {
+    enabled: true
+    store_dns: true
+  }
+}
+
+assets {
+  ui {
+    # 源 external-ui-url（zashboard）
+    url: 'https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip'
+    route: 默认代理
+  }
+  geodata {
+    geosite: 'https://raw.githubusercontent.com/Wcoom/honk-rules-dat/release/geosite.dat'
+    geoip: 'https://raw.githubusercontent.com/Wcoom/honk-rules-dat/release/geoip.dat'
+    route: direct
+    auto_update: true
+    # honk 的 cron 按 UTC 解释：20 4,16 = 北京 12:20 / 00:20
+    cron: '20 4,16 * * *'
+    checksum: true
+  }
+  subscription {
+    interval: 86400s
+    cache: true
+  }
+}
