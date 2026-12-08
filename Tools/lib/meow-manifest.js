@@ -208,15 +208,18 @@ const MEOW_FEATURES = [
   },
   {
     id: 'meow-tun-keys',
-    title: '删除 TUN 的不支持字段',
+    title: '删除 TUN 的不支持字段，并补 inet6-address',
     only: 'meow',
     patches: [
       {
         id: 'meow-tun-strip',
         why:
           'stack / auto-redirect / strict-route / auto-detect-interface / congestion-controller 在 meow 里全部被忽略（实证 #12），' +
-          '留着只是噪音；注意这是能力差异，不是语法等价',
-        marker: /newConfig\['tun'\] = \{\n    enable: true,\n    'auto-route': true,/,
+          '留着只是噪音；注意这是能力差异，不是语法等价。' +
+          '另外**必须补 inet6-address**（实证 #22）：dns 段带着 fake-ip-range6，meow 会返回 fake IPv6，' +
+          '但没有 inet6-address 时它不建 IPv6 路由，双栈系统优先走 IPv6 就全部超时——' +
+          '实测 curl -4 通、curl -6 与默认双栈全部 5 秒超时；补上后 IPv6 路由与流量全部正常',
+        marker: /newConfig\['tun'\] = \{\n    enable: true,\n    'auto-route': true,\n    'inet6-address':/,
         op: 'replace',
         anchor: [
           "newConfig['tun'] = {",
@@ -234,6 +237,7 @@ const MEOW_FEATURES = [
           "  newConfig['tun'] = {",
           '    enable: true,',
           "    'auto-route': true,",
+          "    'inet6-address': ['fdfe:dcba:9876::1/126'],",
           "    'dns-hijack': ['any:53', 'tcp://any:53'],",
           '  };',
         ].join('\n'),

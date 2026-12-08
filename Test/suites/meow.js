@@ -78,6 +78,19 @@ function runMeowTests(h, api, ctx = {}) {
     h.assert(base.tun.enable === true, 'tun.enable 应保留');
   });
 
+  h.test('TUN 带 inet6-address（否则 fake-ip-range6 的 AAAA 没有路由，双栈全部超时）', () => {
+    // 实证 #22：dns 段带 fake-ip-range6，meow 会返回 fake IPv6；没有 inet6-address 时
+    // 它不建 IPv6 路由，系统优先 IPv6 就全挂（curl -4 通、curl -6 与默认双栈 5s 超时）。
+    h.assert('inet6-address' in base.tun, 'tun.inet6-address 缺失');
+    // 必须是数组：mihomo 的类型是 []netip.Prefix，字符串会直接判配置非法
+    const v6 = base.tun['inet6-address'];
+    h.assert(Array.isArray(v6), `必须是数组（mihomo 要求 []netip.Prefix）：${JSON.stringify(v6)}`);
+    h.assert(v6.length > 0, '数组不能为空');
+    h.assert(/^[0-9a-f:]+\/\d+$/i.test(String(v6[0])), `格式异常：${v6[0]}`);
+    // 只有 DNS 真的下发 fake-ip-range6 时这个补丁才有意义；两者必须同时存在
+    h.assert('fake-ip-range6' in (base.dns || {}), 'dns.fake-ip-range6 应存在（与 inet6-address 配套）');
+  });
+
   h.test('keep-alive-interval 已改名为 tcp-keepalive-interval', () => {
     h.assert(!('keep-alive-interval' in base), '旧键仍存在');
     h.assert('tcp-keepalive-interval' in base, '新键缺失');

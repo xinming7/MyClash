@@ -42,6 +42,7 @@
 | 19  | `trojan` + `network: ws`                                                                                                                                                       | 只按 TLS+TCP 连接，ws 字段**静默丢弃** → 全部连不通                                                                                      | 支持 ws                         | 真实订阅 73 个 trojan+ws：meow **0/73**、mihomo 同批 **59/73**；`crates/meow-config/src/validation.rs` 的 `TROJAN_NODE_KEYS` 只有 server/port/password/sni/skip-cert-verify/udp/smux/mux |
 | 20  | 组级 `timeout` / `max-failed-times` / `empty-fallback` / `default-selected`、`dns.cache-algorithm`、`dns.ipv6`、`tun.dns-hijack` 的 `tcp://` 项、VLESS 的 `alterId` / `cipher` | 全部静默忽略（各刷一条 unknown-keys 告警）                                                                                               | 生效                            | v0.30.0 `-t`：236 条 unknown keys，归一后 86 个节点/配置位；键表见 `validation.rs` 的 `UNSUPPORTED_KEYS` 与各 `*_NODE_KEYS`                                                              |
 | 21  | 冷启动耗时                                                                                                                                                                     | 46 个 rule-provider 串行下载：真实订阅 **~28s**；测试夹具（假节点使 46 个 provider 全部超时重试）**~180s**（同一夹具在 0.29.0 只要 15s） | 秒级                            | v0.30.0 macOS arm64 实测；`-t` 不受影响，但真启动的超时须按 180s 档设，`Tools/meow-verify.js` 默认 300s                                                                                  |
+| 22  | TUN + `dns.fake-ip-range6` 但没有 `tun.inet6-address` | DNS 返回 fake IPv6 却不建 IPv6 路由，双栈系统优先 IPv6 → **所有域名访问 5s 超时** | 两者默认配套（`auto-route` 接管 IPv6） | v0.30.0 macOS：`curl -4` 200/204 正常、`curl -6` 与默认双栈全 `HTTP=000 t=5.0`；给 `tun` 加 `inet6-address: fdfe:dcba:9876::1/126` 后 8 条 IPv6 路由入 utun，baidu/google/youtube/wikipedia/github 全 200 |
 
 > 注意 #18：meow-android 的 README 把协议面写成 **Shadowsocks / Trojan / AnyTLS / Direct**，比桌面内核窄。若目标是手机端，VLESS / VMess / Hysteria2 是否可用必须先真机确认，这会直接决定"这份配置对手机端还剩多少价值"。
 
@@ -232,6 +233,17 @@
 - **改法**：生成期 `delete`，**不改 `groupBaseOption` / `dns` 模板本身**——mihomo 版仍然需要这些字段
 - **影响**：行为等价（原本就没生效）；`-t` 告警从 126 类降到 11 类。`empty-fallback: REJECT` 的空组兜底已由 `pruneUnavailableGroups` 在产物上落实，删字段不会让空组漏网
 - **注意**：`hidden` / `exclude-type` / `tolerance` / `lazy` / `interval` 是 meow **认**的，不要顺手删
+
+### M16 `meow-tun-inet6-address` — TUN 补 `inet6-address`（随 `meow-tun-keys` 一起注入）
+
+- **位置**：`meow-tun-keys` 补丁的 `text` 里，与 TUN 块的替换同时生效
+- **原因**：实证 #22。本仓库 DNS 段带 `fake-ip-range6: 2001:2::1/48`，meow 会据此返回 fake IPv6；但 **TUN 没有 `inet6-address` 时它不装 IPv6 路由**，`fake-ip-range6` 的地址无处可去。现代系统默认双栈 + Happy Eyeballs 优先 IPv6，于是**每个域名访问都卡到 5 秒超时**——而 `curl -4` 完全正常，很难第一时间想到是 IPv6。meow 会打一条 WARN 点明（`'dns.fake-ip-range6' is configured but the device has no 'inet6-address'`），但只在启动日志里
+- **实测**（v0.30.0 / macOS arm64，真启动 + 真 curl）：
+  - 未修：`curl -4` baidu 200 / google 204；`curl -6` 与默认双栈 **全部 `HTTP=000 t=5.0`**
+  - 修复后：8 条 IPv6 分割路由（`100::/8`…`8000::/1`）全部指向 utun，默认 IPv6 出口 `interface: utun4`，baidu/google/youtube/wikipedia/github 全部 200，裸 `curl` 出口 IP 为节点 IP
+- **改法**：TUN 块加 `'inet6-address': 'fdfe:dcba:9876::1/126'`（ULA 私网段，避免与真实 IPv6 冲突）
+- **影响**：meow 版 TUN 从「只能 IPv4」变成「IPv4+IPv6 双栈」，且不改变 mihomo 版任何行为（mihomo 的 `auto-route` 本来就接管 IPv6）
+- **兜底**：`Tools/build-meow.js` 的 `REQUIRED` 加了 `tun-inet6-address`，`Test/suites/meow.js` 加了配套用例（同时断言 `dns.fake-ip-range6` 存在，两者必须成对）
 
 ### 附带说明（不用改，但要知道）
 

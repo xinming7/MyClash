@@ -2417,6 +2417,7 @@ function main(config) {
   newConfig['tun'] = {
     enable: true,
     'auto-route': true,
+    'inet6-address': ['fdfe:dcba:9876::1/126'],
     'dns-hijack': ['any:53'],
   };
 

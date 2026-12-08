@@ -70,6 +70,8 @@ const REQUIRED = [
   { id: 'node-legacy-key-strip', re: /delete proxy\['alterId'\];/ },
   { id: 'group-tuning-strip', re: /delete group\['empty-fallback'\];/ },
   { id: 'dns-key-strip', re: /delete newConfig\['dns'\]\['cache-algorithm'\];/ },
+  // dns 段带 fake-ip-range6，TUN 必须同时有 inet6-address，否则双栈全部超时（实证 #22）
+  { id: 'tun-inet6-address', re: /'inet6-address': \['fdfe:dcba:9876::1\/126'\],/ },
 ];
 
 const C = {

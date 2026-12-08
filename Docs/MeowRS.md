@@ -57,6 +57,7 @@ meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生
 | 删除 QUIC 屏蔽规则                                                                                                                                             | meow 不支持在逻辑规则里嵌 `RULE-SET`，`SUB-RULE` 也不能替代                        | **非国内 QUIC 不再被拦截**，YouTube 等可能走 UDP 443 而不是 TCP           |
 | 负载均衡策略 `sticky-sessions` → `consistent-hashing`                                                                                                          | meow 只认 `round-robin` / `consistent-hashing`，否则整个组被丢弃                   | `负载均衡` 组保留，但"同一目标固定同一节点"的粘性弱一些                   |
 | 删除 `tun.stack` / `auto-redirect` / `strict-route` / `auto-detect-interface` / `congestion-controller`                                                                                  | meow 不读取，只会告警                                                              | TUN 行为由内核固定，macOS 上不再有 pf 自动重定向                          |
+| `tun` 增加 `inet6-address`                                                                                                                                                                  | 本仓库 DNS 带 `fake-ip-range6`，meow 会返回 fake IPv6；不给 TUN 配 IPv6 地址时它不建 IPv6 路由，双栈系统优先走 IPv6 就会**所有域名卡到超时** | TUN 模式下 IPv4/IPv6 都能用；不加这条的话 IPv6 会挂、进而拖垮默认双栈访问 |
 | `keep-alive-interval` → `tcp-keepalive-interval`                                                                                                               | meow 只认新键名                                                                    | 保活真正生效                                                              |
 | 剔除 `openvpn` 等不被支持的节点                                                                                                                                | meow 不支持这些协议，节点会被内核逐个丢弃                                          | `VG家宽` / `🏠 家宽自动` 组在没有可用家宽节点时不会出现                   |
 | 剔除 `trojan` + `ws` 节点                                                                                                                                      | meow 的 trojan 只支持 TLS+TCP，`ws-opts` 被**静默丢弃**后按纯 TLS 直连，必然连不上 | 订阅里这类节点会消失（实测 73 个全废）；否则自动选组会先挑到死节点        |
@@ -74,7 +75,8 @@ meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生
 - **`hysteria2` + `ech-opts` 的节点会被丢弃**：meow 对这类节点不支持 ECH，其它协议的 ECH 仍可用。
 - **规则指向不存在的策略组时，meow 只告警不报错**：该条规则会被跳过，流量落到后面的规则。本仓库已在生成时保证引用自洽（空组补 `REJECT`），自行改配置时请注意。
 - **`meow -t` 不能当作「能用」的判据**：它只做离线校验，`nameserver-policy` 这类致命项检不出来。改完配置请真的启动一次。
-- **TUN 与透明代理**：meow 的 TUN 行为比 mihomo 更"自决"，`strict-route`、`auto-redirect` 这类开关不存在；需要精细控制时以 meow 官方文档为准。
+- **TUN 与透明代理**：meow 的 TUN 行为比 mihomo 更"自决"，`strict-route`、`auto-redirect` 这类开关不存在；需要精细控制时以 meow 官方文档为准。TUN 在 macOS 上需要 root（创建 utun、改系统路由与 DNS），停止时会自动还原。
+- **TUN 模式必须带 `inet6-address`**：本仓库的 DNS 段启用了 `fake-ip-range6`，meow 会返回 fake IPv6 地址；如果 `tun` 里没有 `inet6-address`，这些地址没有任何路由能送进 TUN，而现代系统默认优先 IPv6，结果就是**所有网站都卡到超时**（浏览器打不开、curl 5 秒失败），但 `curl -4` 一切正常，极易误判。meow 版脚本已在生成期补上 `inet6-address`，自己改配置时别把它删掉；如果确实不想要 IPv6，那就同时删掉 `dns.fake-ip-range6`，两者必须成对。
 
 ## 常见问题
 
