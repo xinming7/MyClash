@@ -677,6 +677,82 @@ const FEATURES = [
       },
     ],
   },
+
+  {
+    id: 'config-custom-ruleset',
+    title: '静态全量配置接入 ruleset-builder 自定义规则集',
+    target: 'config',
+    only: 'config-full',
+    patches: [
+      {
+        id: 'config-custom-providers',
+        why: '静态全量配置与脚本保持一致：始终注册 4 份自定义规则集 provider',
+        marker: /^  custom_proxy:$/m,
+        // 插在 rule-providers 段末尾（`# --- 策略组` 之前）——该注释是段边界，上游极少改；
+        // 不锚某个具体 provider 尾部，避免上游增删 provider 时锚点跟着失效。
+        op: 'insertBefore',
+        anchor: '# --- 策略组 (Proxy Groups) ---',
+        text: [
+          '  # 自定义规则集（ruleset-builder 产物，脚本生成配置中始终注册）',
+          '  custom_proxy:',
+          '    <<: *rule_providers_domain',
+          "    url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_proxy.mrs'",
+          "    path: './ruleset/custom_proxy.mrs'",
+          '  custom_direct:',
+          '    <<: *rule_providers_domain',
+          "    url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct.mrs'",
+          "    path: './ruleset/custom_direct.mrs'",
+          '  custom_fakeip_filter:',
+          '    <<: *rule_providers_domain',
+          "    url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_fakeip_filter.mrs'",
+          "    path: './ruleset/custom_fakeip_filter.mrs'",
+          '  custom_direct_ip:',
+          '    <<: *rule_providers_ip',
+          "    url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct_ip.mrs'",
+          "    path: './ruleset/custom_direct_ip.mrs'",
+          '',
+        ].join('\n'),
+      },
+      {
+        id: 'config-custom-fakeip-filter',
+        why: 'custom_fakeip_filter 是域名规则集，静态配置里同样注册进 fake-ip-filter 而非 rules',
+        marker: /- rule-set:custom_fakeip_filter$/m,
+        // 单行数组只能整行替换：加第 5 项后超过 printWidth 120，prettier 本来就要求拆成多行。
+        // 与 lite 脚本同一处高频施工区，锚点失效时 replay/verify 会立刻报出来。
+        op: 'replace',
+        anchor: "  fake-ip-filter: ['rule-set:private', 'rule-set:fakeip_filter', 'rule-set:cn', 'rule-set:googlefcm']",
+        text: [
+          '  fake-ip-filter:',
+          '    - rule-set:private',
+          '    - rule-set:fakeip_filter',
+          '    - rule-set:cn',
+          '    - rule-set:googlefcm',
+          '    - rule-set:custom_fakeip_filter',
+        ].join('\n'),
+      },
+      {
+        id: 'config-custom-rules',
+        why: '自定义规则集分流规则与前置直连规则必须与 provider 成对存在，否则拉取走代理形成循环依赖',
+        marker: /RULE-SET,custom_proxy,默认代理/,
+        // 锚 `# 私有网络直连` 注释而不是 `RULE-SET,private,DIRECT`：上游 2026-11-29 把
+        // 首条私有规则从 `直连` 改成 `DIRECT`，绑规则文本的锚点当场失效。
+        op: 'insertBefore',
+        anchor: '  # 私有网络直连',
+        text: [
+          '  # 规则集下载域名直连，避免规则集拉取走代理形成循环依赖',
+          '  - DOMAIN,v6.gh-proxy.org,直连',
+          '  - DOMAIN,gh-proxy.org,直连',
+          '  - DOMAIN,static-file-global.353355.xyz,直连',
+          '',
+          '  # 自定义规则集（ruleset-builder 产物）',
+          '  - RULE-SET,custom_proxy,默认代理',
+          '  - RULE-SET,custom_direct,直连',
+          '  - RULE-SET,custom_direct_ip,直连,no-resolve',
+          '',
+        ].join('\n'),
+      },
+    ],
+  },
 ];
 
 module.exports = { FEATURES };
