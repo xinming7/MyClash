@@ -32,6 +32,28 @@ const { SCRIPTS } = require('./lib/scripts');
  */
 const MEOW_SCRIPTS = [{ file: 'Script/meowScript.js', label: 'meow 全量版 meowScript.js' }];
 
+/**
+ * fork 用例只跑在「本 fork 实际改动过的脚本」上。
+ *
+ * 上游 2026-12-14（62db8e0）把 concord 两个脚本加进 `Test/lib/scripts.js` 的 `SCRIPTS`，
+ * 而那份清单是上游的施工区、fork 不能改。concord 脚本与上游逐字节相同、fork 从未给它
+ * 注入过任何特性（没有自定义规则集、没有 VG），把 fork 用例套上去只会制造假红灯：
+ * 全量版 concordScript.js 会被误判成精简版，自定义规则集断言必然失败。
+ *
+ * 因此这里按「fork 是否改过该脚本」过滤，而不是照着上游的脚本清单全量跑。
+ * 新增 fork 特性时，记得把对应脚本文件名加进 FORK_OWNED_SCRIPTS。
+ */
+const FORK_OWNED_SCRIPTS = ['Script/mihomoScript.js', 'Script/Script.js'];
+const FORK_TEST_SCRIPTS = SCRIPTS.filter((s) => FORK_OWNED_SCRIPTS.includes(s.file));
+
+// 上游若把 fork 脚本从 SCRIPTS 里改名/删掉，上面那行会静默少跑用例，看起来仍是全绿。
+// 这里显式对账，让缺失直接变红。
+for (const file of FORK_OWNED_SCRIPTS) {
+  if (!FORK_TEST_SCRIPTS.some((s) => s.file === file)) {
+    throw new Error(`上游 SCRIPTS 清单里找不到 fork 脚本 ${file}，fork 用例会静默漏跑，请检查 Test/lib/scripts.js`);
+  }
+}
+
 function main() {
   console.log('MyClash fork 特性测试');
   console.log('='.repeat(64));
@@ -39,7 +61,7 @@ function main() {
   let totalPassed = 0;
   let totalFailed = 0;
 
-  for (const script of SCRIPTS) {
+  for (const script of FORK_TEST_SCRIPTS) {
     console.log(`\n${'='.repeat(64)}`);
     console.log(`  测试对象: ${script.label}  (${script.file})`);
     console.log(`${'='.repeat(64)}`);

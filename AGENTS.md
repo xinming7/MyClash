@@ -75,12 +75,15 @@
 **fork 用例必须跑在独立入口 `Test/run-fork-tests.js` 里，不要再往 `run-tests.js` 里加任何一行**
 （2026-11-13 的教训：上游把 `es2020-check` 改名成 `es2026-check`，改的正是挂载行旁边一行，于是
 `Test/run-tests.js` 变成「非注入目标文件」冲突，整次同步 L2 中止，run 43339738242）。现状：
-`Test/run-tests.js` 与上游**逐字节相同**；`Test/` 目录对上游的差异是 3 个**新增**文件
-（`run-fork-tests.js`、`suites/fork.js`、`suites/meow.js`），`git diff upstream/main --stat -- Test/` 应只列出它们，
-一旦看到 `run-tests.js` 出现在该输出里，说明有人又把 fork 代码塞回上游文件了。
+`Test/run-tests.js` 与上游**逐字节相同**；`Test/` 目录对上游的差异应是 3 个**新增**文件
+（`run-fork-tests.js`、`suites/fork.js`、`suites/meow.js`）+ `Test/README.md` 一行说明；
+`git diff upstream/main --stat -- Test/` 若出现 `run-tests.js` 等上游文件的新改动，说明有人又把 fork 代码塞回上游施工区了。
 两个入口都要跑：`node Test/run-tests.js`（上游套件）+ `node Test/run-fork-tests.js`（fork 套件），
 CI 的 `format_and_test` 与 `upstream-sync` 里都是两条命令并列。`run-fork-tests.js` 用
 `runForkTests(h, api, { fx, loadScript, scriptFile })` 把 fixtures / 注入入口传进 fork 套件。
+2026-12-14 上游 `62db8e0` 把 concord 两版脚本加进 `Test/lib/scripts.js` 的 `SCRIPTS`，而 concord 脚本与上游逐字节相同、
+fork 从未注入特性（没有自定义规则集、没有 VG）；`run-fork-tests.js` 因此改为按 `FORK_OWNED_SCRIPTS` 过滤（只跑
+`mihomoScript.js` / `Script.js`），并断言 fork 脚本仍在 `SCRIPTS` 里——否则上游改名后 fork 用例会静默漏跑而全绿。
 
 ## 部署与 CI
 
