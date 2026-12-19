@@ -857,6 +857,12 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}AdBlock.svg`,
     rules: ['RULE-SET,category-ads,AdBlock'],
   },
+  {
+    name: '指定设备出口',
+    baseOption: selectBaseOption,
+    direct: true,
+    icon: `${iconBaseUrl}Proxy.svg`,
+  },
   ...regionServiceConfigs,
 ];
 
@@ -1232,8 +1238,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
   const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
   const customGroupNames = customGroup ? [customGroup.name] : [];
 
-  let deviceEgressGroup = null;
-
   const chainGroup =
     chainEnabled && customGroup
       ? {
@@ -1397,16 +1401,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
     icon: `${iconBaseUrl}Stack.svg`,
   });
 
-  deviceEgressGroup = ruleOptionsEnable.指定设备出口
-    ? {
-        ...selectBaseOption,
-        name: '指定设备出口',
-        proxies: ['默认代理', ...(cfEnabled ? ['⚡ CF前置'] : []), ...vgCfGroupNames, ...allProxiesNames, '直连'],
-        icon: `${iconBaseUrl}Proxy.svg`,
-        hidden: false,
-      }
-    : null;
-
   const directGroup = {
     ...selectBaseOption,
     name: '直连',
@@ -1421,7 +1415,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
     proxies: [
       ...functionalGroups.map((g) => g.name),
       ...vgCfGroupNames,
-      ...(deviceEgressGroup ? [deviceEgressGroup.name] : []),
       ...customGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
       directGroup.name,
@@ -1439,7 +1432,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
     finalRuleProviders,
     chainGroup,
     directGroup,
-    deviceEgressGroup,
     vgCfGroups,
   };
 }
@@ -2470,7 +2462,6 @@ function main(config) {
     chainGroup,
     directGroup,
     vgCfGroups = [],
-    deviceEgressGroup = null,
   } = buildFunctionalGroups(filteredProxies, generatedNodeGroups, { customProxyNames, customGroup });
 
   const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies);
@@ -2488,8 +2479,8 @@ function main(config) {
 
   newConfig['rules'] = [
     ...priorityRules,
-    // 指定设备出口：内网地址直连，其余流量走专用出口（受 指定设备出口 开关控制）
-    ...(ruleOptionsEnable.指定设备出口
+    // 指定设备出口：内网地址直连，其余流量走专用出口（受 指定设备出口 开关控制；极简模式不启用）
+    ...(ruleOptionsEnable.指定设备出口 && !ruleOptionsEnable.极简国内外分流模式
       ? [
           'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
           'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve',
@@ -2549,7 +2540,6 @@ function main(config) {
     globalGroup,
     ...functionalGroups,
     ...(customGroup ? [customGroup] : []),
-    ...(deviceEgressGroup ? [deviceEgressGroup] : []),
     ...(chainGroup ? [chainGroup] : []),
     directGroup,
     ...vgCfGroups,
