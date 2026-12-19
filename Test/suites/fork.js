@@ -141,11 +141,12 @@ function runForkTests(h, api, ctx = {}) {
       const out = api.main(fx.typicalSubscription());
       const group = groupByName(out['proxy-groups'], '指定设备出口');
       h.assert(group, '应生成指定设备出口策略组');
+      h.assertEqual(group.proxies[0], 'PASS', 'PASS 应排在默认代理前面');
       h.assert(group.proxies.includes('默认代理'), '策略组应包含默认代理');
       h.assert(group.proxies.includes('直连'), '策略组应包含直连');
       const referenceGroup = groupByName(out['proxy-groups'], 'Microsoft');
       h.assert(referenceGroup, '应生成作为参照的应用分流组');
-      h.assertDeep(group.proxies, referenceGroup.proxies, '候选出口应与应用分流组一致');
+      h.assertDeep(group.proxies.slice(1), referenceGroup.proxies, '除 PASS 外候选出口应与应用分流组一致');
       h.assert(!group.proxies.includes('测试节点A'), '默认不应无条件包含全部节点');
 
       const names = out['proxy-groups'].map((g) => g.name);

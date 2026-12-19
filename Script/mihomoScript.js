@@ -856,6 +856,7 @@ const serviceConfigs = [
     name: '指定设备出口',
     baseOption: selectBaseOption,
     direct: true,
+    allowPass: true,
     icon: `${iconBaseUrl}Proxy.svg`,
   },
   ...regionServiceConfigs,
@@ -1321,6 +1322,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
       : svc.reject
         ? ['REJECT', 'REJECT-DROP', 'PASS']
         : [
+            ...(svc.allowPass ? ['PASS'] : []),
             '默认代理',
             ...vgCfGroupNames,
             ...customGroupNames,
