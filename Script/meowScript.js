@@ -83,7 +83,7 @@ const ruleOptionsEnable = {
 
   // 以下为指定设备出口配置
   指定设备IP: '192.168.31.113', // 指定设备的静态 LAN IP（需在路由器 DHCP 中固定）
-  指定设备出口: false, // 是否为指定设备生成专用出口策略组和来源 IP 规则
+  指定设备出口: true, // 是否为指定设备生成专用出口策略组和来源 IP 规则
 };
 
 // 定义前置规则
@@ -1421,6 +1421,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeIn
     proxies: [
       ...functionalGroups.map((g) => g.name),
       ...vgCfGroupNames,
+      ...(deviceEgressGroup ? [deviceEgressGroup.name] : []),
       ...customGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
       directGroup.name,

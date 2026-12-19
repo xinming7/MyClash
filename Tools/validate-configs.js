@@ -48,7 +48,7 @@ const CASES = [
   {
     name: 'full-minimal',
     script: 'Script/mihomoScript.js',
-    options: '{"VG":true,"CF前置":true,"VG家宽":true,"极简国内外分流模式":true}',
+    options: '{"VG":true,"CF前置":true,"VG家宽":true,"极简国内外分流模式":true,"指定设备出口":false}',
   },
   {
     name: 'full-chain',

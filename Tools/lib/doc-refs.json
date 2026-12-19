@@ -28,7 +28,7 @@
     },
     {
       "ref": "Script/mihomoScript.js:1374",
-      "needle": "      ...vgCfGroupNames,\n      ...customGroupNames,\n      ...(chainGroup ? [chainGroup.name] : []),",
+      "needle": "      ...vgCfGroupNames,\n      ...(deviceEgressGroup ? [deviceEgressGroup.name] : []),\n      ...customGroupNames,\n      ...(chainGroup ? [chainGroup.name] : []),",
       "why": "GLOBAL 注入 vgCfGroupNames；跨行特征串用于消歧"
     }
   ]

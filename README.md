@@ -33,7 +33,7 @@
 - **修复极简国内外分流模式崩溃**：修复开启「极简国内外分流模式」（上游 2026-11-06 前叫「极简模式」）时的 `TypeError: vgCfGroups is not iterable`
 - **链式代理完全跟随上游**：上游曾于 `cf3d3f6a` 移除、又于 `e0eb0da` 恢复；本 fork 不再维护自有实现，开关、`dialer-proxy` 处理、以及「链式中转」/「链式落地」两个策略组一律用上游代码（2026-11-03 已移除此前的本地语义改动）。**注意上游的两个既有行为**：①开关开启时会把自定义节点已写的 `dialer-proxy` 直接覆盖为「链式中转」，手写的多级链路不保留；②开关关闭后不会清理指向「链式中转」的引用，若自定义节点里手写过该值，mihomo 加载会报 `dialer-proxy not found`
 - **分发与开发分离**：客户端导入的 raw 链接指向 `stable` 分支，`main` 是开发分支。自动同步、日常提交都只动 `main`；只有打了 `vX.Y.Z` tag，`release` workflow 才会把 `stable` 快进到该 tag 指向的提交——一次误提交不会再直接推给所有客户端
-- **指定设备出口（仅全量版）**：新增开关 `指定设备出口`（默认 `false`）与设备 IP `指定设备IP`（默认 `192.168.31.113`，需在路由器 DHCP 中固定）；开启后生成 `指定设备出口` 策略组（备选含默认代理、CF/VG 组、全部节点、直连），并为该来源 IP 生成 `SRC-IP-CIDR` 规则；RFC1918 内网地址仍直连，且策略组位于 `⚡ CF前置` 组之前（实际插在 `functionalGroups` 之后、`chainGroup` / `directGroup` / `vgCfGroups` 之前）。关闭时策略组和规则都不生成（全量版）
+- **指定设备出口（仅全量版）**：新增开关 `指定设备出口`（默认 `true`）与设备 IP `指定设备IP`（默认 `192.168.31.113`，需在路由器 DHCP 中固定）；开启后生成 `指定设备出口` 策略组（备选含默认代理、CF/VG 组、全部节点、直连），并为该来源 IP 生成 `SRC-IP-CIDR` 规则；RFC1918 内网地址仍直连，且策略组位于 `⚡ CF前置` 组之前（实际插在 `functionalGroups` 之后、`chainGroup` / `directGroup` / `vgCfGroups` 之前）。关闭该开关后策略组和规则都不生成（全量版）
 - **CF / VG 家宽拆分**：`VG` 是总开关，`CF前置` 控制 `⚡ CF前置`，`VG家宽` 控制 `VG家宽` / `🏠 家宽自动` 且**依赖 `CF前置` 开启**（`CF前置: false` 时 `VG家宽` 会被强制关闭）；默认 `VG: true`、`CF前置: true`、`VG家宽: false`，即保留 `⚡ CF前置`，不生成 `VG家宽` / `🏠 家宽自动`。关闭对应子开关后节点会正常回落到上游「家宽节点」与地区组，不会消失（全量版）
 - **新增自定义规则集**：接入 `custom_proxy` / `custom_direct` / `custom_direct_ip` 分流规则与 `custom_fakeip_filter` 假 IP 过滤，来自 [ruleset-builder](https://github.com/xinming7/ruleset-builder)，不受任何开关控制、始终生效（全量版、精简版脚本与静态配置 `mihomoConfig.yaml` 均已接入；`mihomoConfigLite.yaml` 未接入）
 - **修复基础组为空导致的校验失败**：订阅仅含家宽/优选节点时，`VG` 过滤会让 `includeAll` 分流组变成空数组，mihomo 校验会拒绝；现由空组回退兜底（全量版）

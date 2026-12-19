@@ -622,7 +622,7 @@ const FEATURES = [
         marker: /\.\.\.functionalGroups\.map\(\(g\) => g\.name\),\n\s*\.\.\.vgCfGroupNames,/,
         op: 'insertAfter',
         anchor: '      ...functionalGroups.map((g) => g.name),',
-        text: '      ...vgCfGroupNames,',
+        text: '      ...vgCfGroupNames,\n      ...(deviceEgressGroup ? [deviceEgressGroup.name] : []),',
       },
       {
         id: 'vg-destructure',
@@ -665,14 +665,14 @@ const FEATURES = [
       {
         id: 'device-egress-switch',
         why: '路由器场景按来源 IP 给单台设备指定出口；开关关闭时不生成策略组与规则',
-        marker: /指定设备出口: false, \/\/ 是否为/,
+        marker: /指定设备出口: true, \/\/ 是否为/,
         op: 'insertAfter',
         anchor: '  链式代理: false, // 是否启用链式代理（自定义节点作为落地节点，经“链式中转”策略组中转）',
         text: [
           '',
           '  // 以下为指定设备出口配置',
           "  指定设备IP: '192.168.31.113', // 指定设备的静态 LAN IP（需在路由器 DHCP 中固定）",
-          '  指定设备出口: false, // 是否为指定设备生成专用出口策略组和来源 IP 规则',
+          '  指定设备出口: true, // 是否为指定设备生成专用出口策略组和来源 IP 规则',
         ].join('\n'),
       },
       {
@@ -710,8 +710,9 @@ const FEATURES = [
       {
         id: 'device-egress-build-group',
         why: '把专用出口策略组构造放到 vgCfGroupNames 初始化之后',
-        marker: /deviceEgressGroup = ruleOptionsEnable\.指定设备出口/,
+        marker: /\.\.\.\(deviceEgressGroup \? \[deviceEgressGroup\] : \[\]\),/,
         op: 'replace',
+        only: 'full',
         anchor: [
           '  const directGroup = {',
           '    ...selectBaseOption,',

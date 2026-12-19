@@ -66,7 +66,7 @@ function runForkTests(h, api, ctx = {}) {
       h.assert(api.ruleOptionsEnable.VG === true, 'VG 总开关应默认开启');
       h.assert(api.ruleOptionsEnable.CF前置 === true, 'CF前置 应默认开启');
       h.assert(api.ruleOptionsEnable.VG家宽 === false, 'VG家宽 应默认关闭');
-      h.assert(api.ruleOptionsEnable.指定设备出口 === false, '指定设备出口 应默认关闭');
+      h.assert(api.ruleOptionsEnable.指定设备出口 === true, '指定设备出口 应默认开启');
       h.assert(api.ruleOptionsEnable.指定设备IP === '192.168.31.113', '指定设备 IP 应为 192.168.31.113');
     }
   });
@@ -186,7 +186,7 @@ function runForkTests(h, api, ctx = {}) {
 
   h.test('VG 开启：VG 格式家宽节点归 VG家宽，不重复进家宽节点/地区组', () => {
     if (!isFull) return; // 精简版无 VG 功能
-    withOptions(api, { VG: true, CF前置: true, VG家宽: true }, () => {
+    withOptions(api, { VG: true, CF前置: true, VG家宽: true, 指定设备出口: false }, () => {
       const out = api.main(vgHomeSubscription());
       const vgGroup = groupByName(out['proxy-groups'], 'VG家宽');
       const homeGroup = groupByName(out['proxy-groups'], '家宽节点');
