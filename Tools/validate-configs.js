@@ -56,6 +56,12 @@ const CASES = [
     options: '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}',
     nodes: NODES,
   },
+  {
+    name: 'full-device-egress',
+    script: 'Script/mihomoScript.js',
+    options: '{"指定设备出口":true,"VG":true,"CF前置":true}',
+    nodes: NODES,
+  },
   { name: 'lite', script: 'Script/Script.js', options: '{}' },
   { name: 'lite-chain', script: 'Script/Script.js', options: '{"链式代理":true}', nodes: NODES },
 ];

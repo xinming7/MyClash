@@ -66,6 +66,8 @@ function runForkTests(h, api, ctx = {}) {
       h.assert(api.ruleOptionsEnable.VG === true, 'VG 总开关应默认开启');
       h.assert(api.ruleOptionsEnable.CF前置 === true, 'CF前置 应默认开启');
       h.assert(api.ruleOptionsEnable.VG家宽 === false, 'VG家宽 应默认关闭');
+      h.assert(api.ruleOptionsEnable.指定设备出口 === false, '指定设备出口 应默认关闭');
+      h.assert(api.ruleOptionsEnable.指定设备IP === '192.168.31.113', '指定设备 IP 应为 192.168.31.113');
     }
   });
 
@@ -132,6 +134,55 @@ function runForkTests(h, api, ctx = {}) {
 
   // ---------------- VG 家宽：与上游「家宽节点组」是两套语义 ----------------
   h.section('fork 校验 · VG 家宽（仅全量版）');
+
+  h.test('指定设备出口：开启时生成策略组与来源 IP 规则，内网地址仍直连', () => {
+    if (!isFull) return;
+    withOptions(api, { 指定设备出口: true, 极简国内外分流模式: false, VG: true, CF前置: true }, () => {
+      const out = api.main(fx.typicalSubscription());
+      const group = groupByName(out['proxy-groups'], '指定设备出口');
+      h.assert(group, '应生成指定设备出口策略组');
+      h.assert(group.proxies.includes('默认代理'), '策略组应包含默认代理');
+      h.assert(group.proxies.includes('直连'), '策略组应包含直连');
+      for (const proxy of out.proxies.filter((p) => !p.name.includes('直连'))) {
+        h.assert(group.proxies.includes(proxy.name), `策略组应包含节点 ${proxy.name}`);
+      }
+
+      const names = out['proxy-groups'].map((g) => g.name);
+      const cfIndex = names.indexOf('⚡ CF前置');
+      if (cfIndex >= 0) {
+        h.assert(names.indexOf('指定设备出口') < cfIndex, '指定设备出口应排在 CF前置之前');
+      }
+
+      const rules = out.rules;
+      const directRules = [
+        'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+        'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve',
+        'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve',
+      ];
+      for (const rule of directRules) {
+        h.assert(rules.includes(rule), `应包含内网直连规则 ${rule}`);
+      }
+      const sourceRule = 'SRC-IP-CIDR,192.168.31.113/32,指定设备出口';
+      h.assert(rules.includes(sourceRule), '应包含指定设备的来源 IP 规则');
+      h.assert(
+        rules.indexOf('IP-CIDR,192.168.0.0/16,DIRECT,no-resolve') < rules.indexOf(sourceRule),
+        '内网直连规则必须早于指定设备来源 IP 规则',
+      );
+      h.assert(
+        rules.indexOf(sourceRule) < rules.indexOf('RULE-SET,private,DIRECT'),
+        '指定设备规则必须早于通用 private 规则',
+      );
+    });
+  });
+
+  h.test('指定设备出口：关闭时不生成策略组与规则', () =>
+    withOptions(api, { 指定设备出口: false, 极简国内外分流模式: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assert(!groupByName(out['proxy-groups'], '指定设备出口'), '关闭时不应生成策略组');
+      h.assert(!out.rules.some((rule) => rule.startsWith('SRC-IP-CIDR,')), '关闭时不应生成来源 IP 规则');
+      h.assert(!out.rules.includes('IP-CIDR,192.168.0.0/16,DIRECT,no-resolve'), '关闭时不应生成专用内网直连规则');
+    }),
+  );
 
   h.test('VG 开启：VG 格式家宽节点归 VG家宽，不重复进家宽节点/地区组', () => {
     if (!isFull) return; // 精简版无 VG 功能
