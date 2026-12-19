@@ -175,18 +175,18 @@ const MEOW_FEATURES = [
         why:
           'meow 不解析逻辑规则里的 RULE-SET，整条规则被丢弃（实证 #6）；SUB-RULE 也不接受 target（实证 #7），' +
           '无法等价改写。按项目决定直接删除，开关保留但对该版本无效',
-        marker: /const blockForeignQuic = \[\];/,
+        marker: /const blockForeignQuicRules = \[\];/,
         op: 'replace',
         anchor: [
           '// 屏蔽代理QUIC流量',
-          'const blockForeignQuic = [',
+          'const blockForeignQuicRules = [',
           "  'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT',",
           '];',
         ],
         text: [
           '// 屏蔽代理QUIC流量',
           '// meow 不解析逻辑规则内的 RULE-SET，这条规则会被内核整条丢弃，故 meow 版删除（见 Docs/MeowRS.md）',
-          'const blockForeignQuic = [];',
+          'const blockForeignQuicRules = [];',
         ].join('\n'),
       },
     ],

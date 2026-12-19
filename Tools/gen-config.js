@@ -14,7 +14,7 @@
  *   node Tools/gen-config.js <脚本相对路径> <输出 json> [选项 JSON] [节点 JSON]
  *
  * 第 4 个参数是「补充节点」，支持两种写法：
- *   数组                      → 全部作为自定义节点（写进脚本的 customizeProxies）
+ *   数组                      → 全部作为自定义节点（写进脚本的 customProxyConfigs）
  *   {"custom":[...],"subscription":[...]}  → 前者是自定义节点，后者追加进订阅节点
  * 它用于校验「需要特定节点才生效」的路径：链式代理在没有任何自定义节点时会直接抛错，
  * CF 前置 / VG 家宽组则要求订阅里出现「🏠 XX-家宽-NN」格式或带「优选」的节点。没有这个入口，
@@ -61,7 +61,7 @@ function main(argv = process.argv.slice(2)) {
 
   const options = optionsJson ? JSON.parse(optionsJson) : {};
 
-  // 自定义节点走「改脚本源码」注入，与集成测试保持一致：脚本里 customizeProxies 是常量数组，
+  // 自定义节点走「改脚本源码」注入，与集成测试保持一致：脚本里 customProxyConfigs 是常量数组，
   // 没有外部注入点。锚点找不到时直接失败，避免悄悄生成一份没测到链式代理的配置。
   let customs = [];
   let extraProxies = [];
@@ -77,13 +77,13 @@ function main(argv = process.argv.slice(2)) {
 
   let transform = (code) => code;
   if (customs.length) {
-    const anchor = 'const customizeProxies = [];';
+    const anchor = 'const customProxyConfigs = [];';
     if (!fs.readFileSync(path.resolve(REPO_ROOT, scriptRel), 'utf8').includes(anchor)) {
       console.error(`::error::脚本中找不到注入锚点：${anchor}`);
       return 1;
     }
     const injected = JSON.stringify(customs.map(normalize));
-    transform = (code) => code.replace(anchor, `const customizeProxies = ${injected};`);
+    transform = (code) => code.replace(anchor, `const customProxyConfigs = ${injected};`);
   }
 
   const api = loadScript(scriptRel, transform);

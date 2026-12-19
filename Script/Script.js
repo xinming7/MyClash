@@ -2008,22 +2008,22 @@ function main(config) {
     ...finalRuleProviders,
     // 自定义规则集（ruleset-builder 产物，独立维护，始终生效）
     custom_proxy: {
-      ...ruleProviderCommonDomain,
+      ...domainRuleProviderBase,
       url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_proxy.mrs',
       path: './ruleset/custom_proxy.mrs',
     },
     custom_direct: {
-      ...ruleProviderCommonDomain,
+      ...domainRuleProviderBase,
       url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct.mrs',
       path: './ruleset/custom_direct.mrs',
     },
     custom_fakeip_filter: {
-      ...ruleProviderCommonDomain,
+      ...domainRuleProviderBase,
       url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_fakeip_filter.mrs',
       path: './ruleset/custom_fakeip_filter.mrs',
     },
     custom_direct_ip: {
-      ...ruleProviderCommonIpcidr,
+      ...ipCidrRuleProviderBase,
       url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct_ip.mrs',
       path: './ruleset/custom_direct_ip.mrs',
     },

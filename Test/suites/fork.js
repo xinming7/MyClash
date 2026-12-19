@@ -38,7 +38,7 @@ function runForkTests(h, api, ctx = {}) {
   });
 
   // 注入自定义节点（首个节点自带 dialer-proxy，用于验证覆盖行为；与订阅节点「香港 01 | 中转」标准化后重名）
-  const chainCustomInjection = `const customizeProxies = [
+  const chainCustomInjection = `const customProxyConfigs = [
     { name: '香港 01 | 中转', type: 'ss', server: 'custom1.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '旧中转' },
     { name: '自建独享', type: 'vmess', server: 'custom2.example.com', port: 443, uuid: 'x', alterId: 0 },
     { name: '自建-日本-01', type: 'trojan', server: 'custom3.example.com', port: 443, password: 'x' },
@@ -54,7 +54,7 @@ function runForkTests(h, api, ctx = {}) {
 
   h.section('fork 校验 · 节点名零宽字符');
 
-  const matched = (name) => api.getMatchedRegions(name).map((r) => r.name);
+  const matched = (name) => api.getMatchedNodeGroups(name).map((r) => r.name);
 
   h.section('fork 校验 · 默认开关');
 
@@ -275,7 +275,7 @@ function runForkTests(h, api, ctx = {}) {
   h.test('VG 与链式代理同时开启：VG 组、链式中转、链式落地同时存在', () => {
     if (!isFull) return; // 精简版无 VG 功能
     const customApi = loadScript(scriptFile, (code) =>
-      code.replace('const customizeProxies = [];', chainCustomInjection),
+      code.replace('const customProxyConfigs = [];', chainCustomInjection),
     );
     withOptions(customApi, { VG: true, CF前置: true, VG家宽: true, 链式代理: true }, () => {
       const out = customApi.main(vgHomeSubscription());
@@ -333,19 +333,19 @@ function runForkTests(h, api, ctx = {}) {
   h.test('启用：已有 dialer-proxy 会被覆盖为「链式中转」', () => {
     withOptions(api, { 链式代理: true }, () => {
       // 未指定 dialer-proxy 的节点自动接入链式中转
-      const added = api.buildCustomizeGroups([], [mkCustomProxy('自建独享')]);
+      const added = api.buildCustomGroup([], [mkCustomProxy('自建独享')]);
       h.assertEqual(added.customProxies[0]['dialer-proxy'], '链式中转', '未指定时应自动接入链式中转');
 
       // 上游用 `!== dialerProxyName` 判断后直接覆盖，用户手写的多级链路会被改写。
       // 本 fork 曾改成「只补未指定的」，2026-11-03 起改为跟随上游，这里锁住当前语义。
-      const overwritten = api.buildCustomizeGroups([], [{ ...mkCustomProxy('自建独享'), 'dialer-proxy': '旧中转' }]);
+      const overwritten = api.buildCustomGroup([], [{ ...mkCustomProxy('自建独享'), 'dialer-proxy': '旧中转' }]);
       h.assertEqual(overwritten.customProxies[0]['dialer-proxy'], '链式中转', '已有值应被覆盖为链式中转');
     });
   });
 
   h.test('关闭：不清洗指向「链式中转」的悬空引用（上游行为，属已知限制）', () => {
     withOptions(api, { 链式代理: false }, () => {
-      const r = api.buildCustomizeGroups(
+      const r = api.buildCustomGroup(
         [],
         [
           { ...mkCustomProxy('自建独享'), 'dialer-proxy': '链式中转' },
@@ -361,11 +361,13 @@ function runForkTests(h, api, ctx = {}) {
   });
 
   h.test('关闭链式代理（端到端）：手写 dialer-proxy 原样保留，不生成链式中转', () => {
-    const danglingInjection = `const customizeProxies = [
+    const danglingInjection = `const customProxyConfigs = [
       { name: '自建-手写中转', type: 'ss', server: 'c1.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '链式中转' },
       { name: '自建-二级链路', type: 'ss', server: 'c2.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '自建-落地' },
     ];`;
-    const customApi = loadScript(scriptFile, (code) => code.replace('const customizeProxies = [];', danglingInjection));
+    const customApi = loadScript(scriptFile, (code) =>
+      code.replace('const customProxyConfigs = [];', danglingInjection),
+    );
     // 链式代理默认关闭
     const out = customApi.main(fx.typicalSubscription());
 
@@ -388,11 +390,11 @@ function runForkTests(h, api, ctx = {}) {
   });
 
   h.test('启用链式代理（端到端）：用户手写的多级链路会被覆盖为链式中转', () => {
-    const mixedInjection = `const customizeProxies = [
+    const mixedInjection = `const customProxyConfigs = [
       { name: '自建-落地', type: 'ss', server: 'c1.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: '自建-多级', type: 'ss', server: 'c2.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '自建-落地' },
     ];`;
-    const customApi = loadScript(scriptFile, (code) => code.replace('const customizeProxies = [];', mixedInjection));
+    const customApi = loadScript(scriptFile, (code) => code.replace('const customProxyConfigs = [];', mixedInjection));
     withOptions(customApi, { 链式代理: true }, () => {
       const out = customApi.main(fx.typicalSubscription());
 

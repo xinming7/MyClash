@@ -62,11 +62,11 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
 
 ## 内核适配
 
-| 内核    | 适用客户端                 | 对应文件                                                                                     |
-| ------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| mihomo  | 绝大多数 mihomo 内核客户端 | `mihomoScript.js` / `Script.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`               |
-| Concord | FlClash 新内核             | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
-| Meow-RS | Meow（meow-rs 内核的客户端） | `meowScript.js`（`Config/` 暂无静态配置，需用脚本生成）                                      |
+| 内核    | 适用客户端                             | 对应文件                                                                                     |
+| ------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| mihomo  | 绝大多数 mihomo 内核客户端             | `mihomoScript.js` / `Script.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`               |
+| Concord | FlClash 新内核                         | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
+| Meow-RS | Meow（meow-rs 内核的客户端）           | `meowScript.js`（`Config/` 暂无静态配置，需用脚本生成）                                      |
 | Honk    | BoxProxy Honk（Android eBPF 透明代理） | `Honk/config.dae`（由 `mihomoConfig.yaml` 手工转换，**需自行填订阅**）                       |
 
 FlClash 新版已切换为 Concord 内核，Concord 不读取的参数已从 concord 版本中移除。导入步骤、可配置项以及与 mihomo 的行为差异，见 **[FlClash（Concord 内核）使用说明](/Docs/FlClashConcord.md)**。
@@ -93,14 +93,14 @@ Honk（dae 系内核）**同样不执行 JS 覆写脚本**，配置格式是 `.d
 
 使用 **[Bettbox](https://github.com/appshubcc/Bettbox)** 时，可以直接通过图形界面管理这些选项
 
-| 分类     | 功能                                                                                                                                                                    |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 分类     | 功能                                                                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 策略组   | 内置多个分流策略组，每个都可单独开关，根据节点自动生成地区策略组（地区组同样可单独开关，关闭后其节点归入其他节点），可选择地区自动选择、地区智能选择（Concord 版）、手动选择及高 / 低倍率组、家宽组 |
-| 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                             |
-| 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                  |
-| 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                  |
-| 高级     | 支持自定义节点与链式代理                                                                                                                                                |
-| 兼容     | 自动处理节点 hosts 映射及机场私有 DNS                                                                                                                                   |
+| 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                                                         |
+| 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                                              |
+| 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                                              |
+| 高级     | 支持自定义节点与链式代理                                                                                                                                                                            |
+| 兼容     | 自动处理节点 hosts 映射及机场私有 DNS                                                                                                                                                               |
 
 ### 使用方法（脚本）
 
@@ -122,8 +122,8 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScript.js
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
 ```
 
-|                                                                                   |
-| --------------------------------------------------------------------------------- |
+|                           |
+| ------------------------- |
 | ![img](Image/import.webp) |
 
 ---
@@ -219,15 +219,14 @@ node Tools/check-release-drift.js --now 2026-12-01  # 用指定时间算「落�
 
 AGENTS.md 里引用的脚本行号由 `Tools/check-doc-refs.js` 守着：它把每条「文件:行号 + 特征串」登记在 `Tools/lib/doc-refs.json`，断言特征串必须出现在被引用的那一行（跨行特征串会报歧义）。`--strict` 让未登记的裸引用也报错（CI 用），`--fix` 把漂了的行号就地改回去。
 
-
 ---
 
 ## 效果预览
 
 推荐使用 [Bettbox](https://github.com/appshubcc/Bettbox) 管理覆写脚本，可通过图形界面调整策略组和配置项
 
-|                   |                   |                   |                   |
-| ----------------- | ----------------- | ----------------- | ----------------- |
+|                          |                          |                          |                          |
+| ------------------------ | ------------------------ | ------------------------ | ------------------------ |
 | ![img](Image/IMG_1.webp) | ![img](Image/IMG_2.webp) | ![img](Image/IMG_3.webp) | ![img](Image/IMG_4.webp) |
 | ![img](Image/IMG_5.webp) | ![img](Image/IMG_6.webp) | ![img](Image/IMG_7.webp) | ![img](Image/IMG_8.webp) |
 
