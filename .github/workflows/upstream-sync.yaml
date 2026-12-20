@@ -142,6 +142,13 @@ jobs:
           echo "冲突全部位于注入目标，改用「上游侧 + 重新注入」重建"
           git merge --abort
           git merge "$UPSTREAM_REF" -X theirs --no-edit
+          # -X theirs 只解冲突块，不会删掉本地在非冲突区新增的旧补丁产物；
+          # 派生目标必须整体回到上游原版，再由清单从零注入。
+          git checkout "$UPSTREAM_REF" -- \
+            Script/mihomoScript.js \
+            Script/Script.js \
+            Config/mihomoConfig.yaml \
+            Config/mihomoConfigLite.yaml
           node Tools/sync-upstream.js apply
 
       - name: 注入特性（直合路径）

@@ -1083,6 +1083,13 @@ function buildNodeGroups(filteredProxies, customProxies) {
   const otherProxyNames = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
+    // CF 前置与 VG 家宽分别判断，避免关闭其中一个后对应节点从所有策略组消失
+    if (
+      (ruleOptionsEnable.VG && ruleOptionsEnable.CF前置 && autoExcludeRegex.test(proxy.name)) ||
+      (ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽 && vgRegex.test(proxy.name))
+    )
+      continue;
+
     const matchedNodeGroups = getMatchedNodeGroups(proxy.name);
     const isRegionProxy = matchedNodeGroups.some(
       (nodeGroupDef) => regionDefinitions.includes(nodeGroupDef) && isRegionEnabled(nodeGroupDef),
@@ -1252,8 +1259,8 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   const vgCfGroupNames = [];
   const cfEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.CF前置;
   const vgHomeEnabled = ruleOptionsEnable.VG && ruleOptionsEnable.VG家宽;
-  const allProxiesWithVg = vgHomeEnabled ? allProxiesNames.filter((name) => vgRegex.test(name)) : [];
-  const cfProxies = cfEnabled ? allProxiesNames.filter((name) => autoExcludeRegex.test(name)) : [];
+  const allProxiesWithVg = vgHomeEnabled ? allProxyNames.filter((name) => vgRegex.test(name)) : [];
+  const cfProxies = cfEnabled ? allProxyNames.filter((name) => autoExcludeRegex.test(name)) : [];
 
   if (cfEnabled) {
     if (cfProxies.length > 0) {
@@ -1297,7 +1304,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   functionalGroups.push({
     ...selectBaseOption,
     name: '默认代理',
-    proxies: [...selectNodeGroupNames, ...baseGroupNames, ...customNodeGroupNames],
+    proxies: [...vgCfGroupNames, ...selectNodeGroupNames, ...baseGroupNames, ...customNodeGroupNames],
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
@@ -1308,19 +1315,31 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
 
-    const functionalGroupProxies = svc.includeAll
-      ? [...allProxyNames]
+    const candidateProxies = svc.includeAll
+      ? ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽)
+        ? allProxyNames.filter(
+            (name) =>
+              !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&
+              !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),
+          )
+        : [...allProxyNames]
       : svc.reject
         ? ['REJECT', 'REJECT-DROP', 'PASS']
         : [
             ...(svc.allowPass ? ['PASS'] : []),
             '默认代理',
+            ...vgCfGroupNames,
             ...customNodeGroupNames,
             ...baseGroupNames,
             ...selectNodeGroupNames,
             ...(addAllNodesToServiceGroupsEnabled ? allProxyNames : []),
             ...(svc.direct ? ['直连'] : []),
           ];
+
+    // includeAll 组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，
+    // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use
+    const functionalGroupProxies =
+      svc.includeAll && candidateProxies.length === 0 ? [...allProxyNames] : candidateProxies;
 
     const selected = functionalGroupProxies.includes(svc.defaultSelected) ? svc.defaultSelected : undefined;
 
@@ -1336,7 +1355,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   functionalGroups.push({
     ...selectBaseOption,
     name: '漏网之鱼',
-    proxies: ['默认代理', '直连', ...selectNodeGroupNames],
+    proxies: ['默认代理', ...vgCfGroupNames, '直连', ...selectNodeGroupNames],
     icon: `${iconBaseUrl}Stack.svg`,
   });
 
@@ -1353,6 +1372,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     name: 'GLOBAL',
     proxies: [
       ...functionalGroups.map((g) => g.name),
+      ...vgCfGroupNames,
       ...customNodeGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
       directGroup.name,
@@ -2376,6 +2396,7 @@ function main(config) {
     finalRuleProviders,
     chainGroup,
     directGroup,
+    vgCfGroups = [],
   } = buildFunctionalGroups(filteredProxies, generatedNodeGroups, { customProxyNames, customNodeGroup });
 
   const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies);

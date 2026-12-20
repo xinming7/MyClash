@@ -122,21 +122,21 @@
 
 ### M1 `meow-dns-default-ns` — `default-nameserver` 去标签
 
-- **位置**：`Script/mihomoScript.js:1517`（`defaultDNS`）
+- **位置**：`Script/mihomoScript.js:1748`（`defaultDns`；旧上游名为 `defaultDNS`）
 - **原因**：实证 #1，meow 把 `#DIRECT` 当非法代理引用，**整份配置拒绝加载**（exit 1）
 - **改法**：`['114.114.114.114', 'tls://223.5.5.5', 'https://1.12.12.12/dns-query']`
 - **影响**：致命项；去掉标签后语义不变（这些 DNS 本来就是直连出口）
 
 ### M2 `meow-dns-proxy-ns` — `proxy-server-nameserver` 去标签
 
-- **位置**：`:1518`（`proxyServerDNS`）
+- **位置**：`:1749`（`proxyServerDns`；旧上游名为 `proxyServerDNS`）
 - **原因**：实证 #2，同 M1
 - **改法**：同上，三条去 `#DIRECT`
 - **影响**：致命项；`buildDnsAndHostsConfig` 的 `shouldRewriteByListen` / hosts 改写逻辑不受影响（它只读订阅里的原始值）
 
 ### M3 `meow-dns-proxy-tag` — 加密条目的出口标签改 `?proxy=`
 
-- **位置**：`:1516` `foreignDNS`（**必须改**）、`:1735` `stripDnsSuffix`（订阅自带 DNS 走这里，可能产出加密条目 → 必须改）；`:1515` `chinaDNS` 与 `:1911-1914` 的明文 IP 条目（可选）
+- **位置**：`:1747` `foreignDns`（旧名 `foreignDNS`，**必须改**）、`:1957` `stripDnsSuffix`（订阅自带 DNS 走这里，可能产出加密条目 → 必须改）；`:1746` `chinaDns`（旧名 `chinaDNS`）与 `:2306-2309` 的明文 IP 条目（可选）
 - **原因**：实证 #3/#4。`#默认代理` 落在 `https://` 这种加密条目上时，meow 会把 `#` 当 **SNI**，`?proxy=` 才是出口——DNS 查询不再走代理，等于静默丢掉了"境外 DNS 走代理"的设计，弱网下表现为解析失败或回退系统解析（DNS 泄露）。而明文 IP 条目（`223.5.5.5#DIRECT`、`180.184.1.1#DIRECT`）实测被正常当作出口标签，**不改也不报错**
 - **改法**：加密条目 `#NAME` → `?proxy=NAME`；`stripDnsSuffix` 的拼接改为 `prefix + '?proxy=DIRECT'`。明文 IP 条目为保持两边一致也建议一并改成 `?proxy=DIRECT`，但**不属于必须项**
 - **影响**：中高。必须改的部分不报错、只静默降级，是最难排查的一类；改动只在 DNS 字符串，不涉及函数结构
@@ -150,7 +150,7 @@
 
 ### M5 `meow-quic-rule-flatten` — QUIC 屏蔽规则去掉内嵌 `RULE-SET`
 
-- **位置**：`:126-128` `blockForeignQuic`；插入点 `:2044`
+- **位置**：`Script/mihomoScript.js` 的 `blockForeignQuicRules`（旧名 `blockForeignQuic`）
 - **原因**：实证 #6，meow 不支持逻辑规则里嵌 `RULE-SET`，整条规则被丢（`ruleOptionsEnable.屏蔽代理QUIC流量` 在本 fork 默认 **true**，所以这条是默认生效路径）
 - **改法**（三选一，需产品决策）：
   1. **删掉该规则**：最保守，放弃 QUIC 屏蔽（UDP 443 走代理，Youtube 等可能变慢）
@@ -292,7 +292,7 @@
 | 高   | **悬空引用静默跳过**            | 实证 #16：规则 target 缺失只 WARN。缓解：M10 + 产物断言「rules 的 target ⊆ groups ∪ {DIRECT,REJECT,REJECT-DROP,PASS,GLOBAL}」                                                                |
 | 高   | **手机端协议面更窄**            | meow-android README 只列 SS/Trojan/AnyTLS/Direct。若成立，VLESS/VMess/Hysteria2 在手机端全部不可用，这份配置对手机端价值有限。**必须先真机确认再决定是否投入**                               |
 | 中   | **能力差异被"删字段"掩盖**      | M7 删掉 `auto-redirect/strict-route` 后配置能跑，但 macOS 上 TUN 接管与防泄露能力确实变弱。缓解：文档如实写差异，不做"已适配"的过度承诺                                                      |
-| 中   | **`stripDnsSuffix` 的语义替换** | 它同时服务 `privateDNS` 与 `nameserver-policy`，改标签写法会波及「订阅里自带私有 DNS」的机场。缓解：meow 版保留原逻辑，只换标签字符串；`Test/suites/meow.js` 加一条针对含私有 DNS 夹具的断言 |
+| 中   | **`stripDnsSuffix` 的语义替换** | 它同时服务 `privateDns`（旧名 `privateDNS`）与 `nameserver-policy`，改标签写法会波及「订阅里自带私有 DNS」的机场。缓解：meow 版保留原逻辑，只换标签字符串；`Test/suites/meow.js` 加一条针对含私有 DNS 夹具的断言 |
 | 中   | **生成物 1900 行入库**          | 体积与 review 成本；生成物不该手改，但 git 里看不出来。缓解：文件头写一行 `// 本文件由 Tools/build-meow.js 生成，请勿手工修改（改 Tools/lib/meow-manifest.js）`                              |
 | 低   | 规则集/图标源被墙               | 与内核无关（mihomo 同环境也只成功 4/49）；文档沿用 concord 版的说明                                                                                                                          |
 | 低   | meow 版本漂移                   | 结论基于 v0.29.0；CI 里固定二进制版本 + sha256，升级时先跑 `meow-verify` 再改清单                                                                                                            |
@@ -361,7 +361,7 @@ node Tools/meow-verify.js /tmp/meow.yaml   # 第二道：真启动 + 探活 + �
 
 | 决策点             | 结论                                                            | 落地                                                                                                                      |
 | ------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| QUIC 屏蔽规则      | **直接删除**（M5 方案 1）                                       | `blockForeignQuic` 置空数组，开关保留但对该版本无效；`meow-emit.js` 断言"逻辑规则不得内嵌 RULE-SET"                       |
+| QUIC 屏蔽规则      | **直接删除**（M5 方案 1）                                       | `blockForeignQuicRules` 置空数组，开关保留但对该版本无效；`meow-emit.js` 断言"逻辑规则不得内嵌 RULE-SET"                       |
 | 手机端是否在目标内 | **在**。官方客户端只吃 YAML，故 `meow-emit.js` 是手机端的主路径 | `Docs/MeowRS.md` 的「用法一/用法二」都按"最终喂 YAML"写；VLESS/VMess/Hysteria2 在手机端的可用性仍需真机确认（见 §7 风险） |
 | 静态 YAML          | **不做**                                                        | 不新增 `Config/meowConfig*.yaml`，避免与订阅驱动的价值点冲突                                                              |
 

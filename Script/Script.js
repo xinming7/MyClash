@@ -1875,7 +1875,13 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
     'enhanced-mode': 'fake-ip',
     'fake-ip-range': '198.18.0.1/15',
     'fake-ip-range6': '2001:2::1/48',
-    'fake-ip-filter': ['rule-set:private', 'rule-set:fakeip_filter', 'rule-set:cn', ...proxyFakeIpFilter],
+    'fake-ip-filter': [
+      'rule-set:private',
+      'rule-set:fakeip_filter',
+      'rule-set:cn',
+      'rule-set:custom_fakeip_filter',
+      ...proxyFakeIpFilter,
+    ],
     'default-nameserver': defaultDns,
     'proxy-server-nameserver': proxyServerDns,
     ...(Object.keys(proxyServerPolicy).length > 0 && {

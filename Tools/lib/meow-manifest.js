@@ -78,11 +78,20 @@ const MEOW_FEATURES = [
       {
         id: 'meow-default-ns-untagged',
         why: 'meow 明确禁止 default-nameserver 使用 #PROXY/?proxy=，命中即整份配置失败（实证 #1）',
-        marker: /const defaultDNS = \['114\.114\.114\.114',/,
+        marker: /const default(?:DNS|Dns) = \['114\.114\.114\.114',/,
         op: 'replace',
-        anchor:
-          "const defaultDNS = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://1.12.12.12/dns-query#DIRECT'];",
-        text: "const defaultDNS = ['114.114.114.114', 'tls://223.5.5.5', 'https://1.12.12.12/dns-query'];",
+        anchor: [
+          {
+            anchor:
+              "const defaultDNS = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://1.12.12.12/dns-query#DIRECT'];",
+            text: "const defaultDNS = ['114.114.114.114', 'tls://223.5.5.5', 'https://1.12.12.12/dns-query'];",
+          },
+          {
+            anchor:
+              "const defaultDns = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://1.12.12.12/dns-query#DIRECT'];",
+            text: "const defaultDns = ['114.114.114.114', 'tls://223.5.5.5', 'https://1.12.12.12/dns-query'];",
+          },
+        ],
       },
     ],
   },
@@ -94,11 +103,20 @@ const MEOW_FEATURES = [
       {
         id: 'meow-proxy-ns-untagged',
         why: '同 meow 对 default-nameserver 的限制，proxy-server-nameserver 带 #DIRECT 同样致命（实证 #2）',
-        marker: /const proxyServerDNS = \['114\.114\.114\.114',/,
+        marker: /const proxyServer(?:DNS|Dns) = \['114\.114\.114\.114',/,
         op: 'replace',
-        anchor:
-          "const proxyServerDNS = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://doh.pub/dns-query#DIRECT'];",
-        text: "const proxyServerDNS = ['114.114.114.114', 'tls://223.5.5.5', 'https://doh.pub/dns-query'];",
+        anchor: [
+          {
+            anchor:
+              "const proxyServerDNS = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://doh.pub/dns-query#DIRECT'];",
+            text: "const proxyServerDNS = ['114.114.114.114', 'tls://223.5.5.5', 'https://doh.pub/dns-query'];",
+          },
+          {
+            anchor:
+              "const proxyServerDns = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'https://doh.pub/dns-query#DIRECT'];",
+            text: "const proxyServerDns = ['114.114.114.114', 'tls://223.5.5.5', 'https://doh.pub/dns-query'];",
+          },
+        ],
       },
     ],
   },
@@ -110,7 +128,7 @@ const MEOW_FEATURES = [
       {
         id: 'meow-foreign-dns-proxy-tag',
         why: 'https://...#默认代理 会被 meow 当成 SNI，DNS 静默不走代理（实证 #3）；?proxy= 才是出口（实证 #4）',
-        marker: /const foreignDNS = \[[^\]]*dns-query\?proxy=默认代理/,
+        marker: /const foreign(?:DNS|Dns) = \[[^\]]*dns-query\?proxy=默认代理/,
         op: 'replace',
         anchor: [
           {
@@ -120,10 +138,20 @@ const MEOW_FEATURES = [
             text: "const foreignDNS = ['1.1.1.1#默认代理', 'https://dns.google/dns-query?proxy=默认代理'];",
           },
           {
+            // 2026-12-19 上游统一小驼峰命名：foreignDNS → foreignDns。
+            anchor: "const foreignDns = ['1.1.1.1#默认代理', 'https://dns.google/dns-query#默认代理'];",
+            text: "const foreignDns = ['1.1.1.1#默认代理', 'https://dns.google/dns-query?proxy=默认代理'];",
+          },
+          {
             // 兼容旧上游形态，便于回放历史提交/临时 ref。
             anchor:
               "const foreignDNS = ['https://cloudflare-dns.com/dns-query#默认代理', 'https://dns.google/dns-query#默认代理'];",
             text: "const foreignDNS = [\n  'https://cloudflare-dns.com/dns-query?proxy=默认代理',\n  'https://dns.google/dns-query?proxy=默认代理',\n];",
+          },
+          {
+            anchor:
+              "const foreignDns = ['https://cloudflare-dns.com/dns-query#默认代理', 'https://dns.google/dns-query#默认代理'];",
+            text: "const foreignDns = [\n  'https://cloudflare-dns.com/dns-query?proxy=默认代理',\n  'https://dns.google/dns-query?proxy=默认代理',\n];",
           },
         ],
       },

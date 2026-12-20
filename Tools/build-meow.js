@@ -46,9 +46,9 @@ const TARGETS = [
  * 生成物看起来完好、内核照样拒绝。这里把「必须消失」的写法列出来，命中即判定失败。
  */
 const FORBIDDEN = [
-  { id: 'default-ns-tagged', re: /const defaultDNS = \[[^\]]*[#?]/ },
-  { id: 'proxy-ns-tagged', re: /const proxyServerDNS = \[[^\]]*[#?]/ },
-  { id: 'foreign-dns-hash-tag', re: /const foreignDNS = \[[^\]]*https?:\/\/[^'\]]*#/ },
+  { id: 'default-ns-tagged', re: /const default(?:DNS|Dns) = \[[^\]]*[#?]/ },
+  { id: 'proxy-ns-tagged', re: /const proxyServer(?:DNS|Dns) = \[[^\]]*[#?]/ },
+  { id: 'foreign-dns-hash-tag', re: /const foreign(?:DNS|Dns) = \[[^\]]*https?:\/\/[^'\]]*#/ },
   { id: 'ns-policy-system', re: /'rule-set:private': 'system'/ },
   { id: 'lb-sticky-sessions', re: /strategy: 'sticky-sessions'/ },
   { id: 'tun-stack-mips', re: /stack: 'mips'/ },
