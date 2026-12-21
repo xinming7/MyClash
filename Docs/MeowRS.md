@@ -91,7 +91,7 @@ meow 版不是新写的脚本，而是从 `mihomoScript.js` **按补丁清单生
 
 **想回到 mihomo**
 
-把配置里的脚本换回 `mihomoScript.js` / `Script.js`，或导入 `Config/mihomoConfig.yaml` 即可，两套文件互不影响。
+把配置里的脚本换回 `mihomoScript.js` / `mihomoScriptLite.js`，或导入 `Config/mihomoConfig.yaml` 即可，两套文件互不影响。
 
 **规则集 / 图标加载慢**
 

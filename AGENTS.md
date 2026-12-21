@@ -2,7 +2,7 @@
 
 ## 这是什么
 
-面向 mihomo 内核客户端的**覆写脚本 + 静态配置**仓库，是 `AIsouler/MyClash` 的 fork（remote 为 https://github.com/xinming7/MyClash.git，分支 `main`，工作区干净）。它在配置加载期把机场订阅重写成策略组 + 路由，不预生成任何产物；分发靠客户端直接导入 raw URL。入口文件：`Script/mihomoScript.js`（完整版）与 `Script/Script.js`（lite 版）；`Script/meowScript.js` 是由前者生成的 Meow-RS 变体。同步上游用 `Tools/sync-upstream.js`（见下文）。
+面向 mihomo 内核客户端的**覆写脚本 + 静态配置**仓库，是 `AIsouler/MyClash` 的 fork（remote 为 https://github.com/xinming7/MyClash.git，分支 `main`，工作区干净）。它在配置加载期把机场订阅重写成策略组 + 路由，不预生成任何产物；分发靠客户端直接导入 raw URL。入口文件：`Script/mihomoScript.js`（完整版）与 `Script/mihomoScriptLite.js`（lite 版，旧名 `Script/Script.js`）；`Script/meowScript.js` 是由前者生成的 Meow-RS 变体。同步上游用 `Tools/sync-upstream.js`（见下文）。
 
 ## 技术栈
 
@@ -19,7 +19,7 @@
   - 单跑某项：`node Test/run-tests.js --node`、`--quickjs`；fork 套件单独跑 `node Test/run-fork-tests.js`
   - pnpm 别名：`pnpm test`、`pnpm --dir Test run test:quickjs`
 - 同步上游：`node Tools/sync-upstream.js compare --fetch`（差异报告 + 特性在位检查）
-  - 注入对象是 **4 个派生目标**：`Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`
+  - 注入对象是 **4 个派生目标**：`Script/mihomoScript.js`、`Script/mihomoScriptLite.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`
   - 注入特性：`node Tools/sync-upstream.js apply --dry-run` 确认后去掉 `--dry-run`
   - 只查不改：`node Tools/sync-upstream.js verify`（适合放进 CI）
   - 回放校验：`node Tools/sync-upstream.js replay [--ref upstream/main] [--json]`，确认「脚本 == 上游 + 清单」，非 0 退出即有未声明漂移
@@ -28,7 +28,7 @@
   - 发布漂移：`node Tools/check-release-drift.js [--max-lag-days 7] [--stable ref] [--json]`，查 `stable` 落后 `main` 多少、是否分叉、最新 tag 有没有发出去
   - 首次需配 upstream：`git remote add upstream https://github.com/AIsouler/MyClash.git`
 - 配置校验：`node Tools/validate-configs.js /opt/homebrew/bin/mihomo`（一次跑十份配置；CI 固定 mihomo 1.19.33）
-  - 生成待校验产物：`node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true}'` 与 `node Tools/gen-config.js Script/Script.js /tmp/lite.json`
+  - 生成待校验产物：`node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true}'` 与 `node Tools/gen-config.js Script/mihomoScriptLite.js /tmp/lite.json`
   - 产物是 JSON 但可直接喂 mihomo（JSON ⊂ YAML）；生成器遇空策略组即非 0 退出
 - meow 版（生成物，见「Meow-RS 变体」）：
   - 重新生成：`node Tools/build-meow.js`（`--check` 只比对，CI 用；`--only <id>` 单跑一条补丁）
@@ -37,7 +37,7 @@
 - 构建：（无）
 - 发布/部署：客户端直接导入 raw URL，**一律走本仓库 `xinming7/MyClash` 的 `stable` 分支**（`main` 是开发分支，见「分发与发布」）：
   - `https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScript.js`
-  - `https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js`
+  - `https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLite.js`
   - `https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfig.yaml`
   - `https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfigLite.yaml`
   - 发布 = 打 tag：`git tag -a vX.Y.Z && git push origin vX.Y.Z`，`release` workflow 自动把 `stable` 快进过去（不再需要手工 push stable）。
@@ -83,7 +83,7 @@ CI 的 `format_and_test` 与 `upstream-sync` 里都是两条命令并列。`run-
 `runForkTests(h, api, { fx, loadScript, scriptFile })` 把 fixtures / 注入入口传进 fork 套件。
 2026-12-14 上游 `62db8e0` 把 concord 两版脚本加进 `Test/lib/scripts.js` 的 `SCRIPTS`，而 concord 脚本与上游逐字节相同、
 fork 从未注入特性（没有自定义规则集、没有 VG）；`run-fork-tests.js` 因此改为按 `FORK_OWNED_SCRIPTS` 过滤（只跑
-`mihomoScript.js` / `Script.js`），并断言 fork 脚本仍在 `SCRIPTS` 里——否则上游改名后 fork 用例会静默漏跑而全绿。
+`mihomoScript.js` / `mihomoScriptLite.js`），并断言 fork 脚本仍在 `SCRIPTS` 里——否则上游改名后 fork 用例会静默漏跑而全绿。
 
 ## 部署与 CI
 
@@ -148,7 +148,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 | 级别 | 条件 | 动作 |
 | --- | --- | --- |
 | L0 直合 | `git merge` 无冲突 | 直接注入 + 八项校验 |
-| L1 重建 | 冲突**只在** 4 个派生目标上（`Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`） | `merge --abort` → `git merge -X theirs` → 4 个派生目标 `checkout <upstream-ref> -- ...` 回到上游原版 → `apply` 重新注入。**前置条件：预检 `replay` 通过**（否则说明 main 有未声明漂移，重建会丢代码，此时直接失败转人工） |
+| L1 重建 | 冲突**只在** 4 个派生目标上（`Script/mihomoScript.js`、`Script/mihomoScriptLite.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`） | `merge --abort` → `git merge -X theirs` → 4 个派生目标 `checkout <upstream-ref> -- ...` 回到上游原版 → `apply` 重新注入。**前置条件：预检 `replay` 通过**（否则说明 main 有未声明漂移，重建会丢代码，此时直接失败转人工） |
 | L2 人工 | 冲突含其他文件，或任一补丁 anchor 失败 | 中止，main 不动，开 issue |
 
 **失败与回滚**：全程在临时分支，未通过校验不碰 main，失败即丢弃分支 —— 天然回滚，无需 reset。已合并后发现问题的回退方式：`git revert -m 1 <merge-sha>`。已知良好版本看 tag（`v1.2.0` 起）。
@@ -196,18 +196,18 @@ gh workflow run upstream-sync.yaml --repo xinming7/MyClash --ref main \
 - **启动耗时分两档，别按短的设超时**：真实订阅（可达节点）在 v0.30.0 macOS 上 ~28s 就监听控制器；但**测试夹具的 example.com 假节点会让 46 个 rule-provider 全部超时重试，实测 ~180s**（同一份夹具在 0.29.0 只要 15s——这是 0.30 的行为变化，不是配置错误）。`Tools/meow-verify.js` 的 `BOOT_TIMEOUT_MS` 默认 300s、CI 显式传 300000，都别改回 20s。
 
 - **图标基址两版都指向上游，规则源基址也指上游**：`const iconBaseUrl` 始终跟随上游，现为 `fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/`（2026-11-06 前是 `cdn.jsdmirror.com`，随上游 `feb68ce` 一起换的）——曾有过一条 `brand-icons` 补丁把它改指本仓库 `@stable`（图标自持），已按需求删除，别再加回来。仓库内 `Icons/svg`（40 个）与 `Icons/png`（40 个）与上游**逐字节相同**、脚本不再引用；**但不要删**，上游同路径有这些文件，删掉会在每次合并上游时制造 modify/delete 冲突。规则源基址由 `const ruleSetBaseUrl` 给出（两版同值 `appshubcc/bett-rules@meta/geo/`），同样是上游的。
-- **完整版 / lite 版是两份脚本**：`Script/mihomoScript.js` 与 `Script/Script.js`，各有自己的 `function main(config)`。改一处必须同步改另一处，否则两版行为分叉。
+- **完整版 / lite 版是两份脚本**：`Script/mihomoScript.js` 与 `Script/mihomoScriptLite.js`（旧名 `Script/Script.js`），各有自己的 `function main(config)`。改一处必须同步改另一处，否则两版行为分叉。
 - **下游消费 ruleset-builder 的产物**：完整版脚本从 `xinming7/ruleset-builder` 的 `rules` 分支拉取 4 份规则集（URL 全部走 `v6.gh-proxy.org` 前缀），在 `newConfig['rule-providers']` 里登记：`custom_proxy`（domain/`默认代理`）、`custom_direct`（domain/`直连`）、`custom_direct_ip`（**ipcidr**，规则带 `no-resolve`）、`custom_fakeip_filter`（domain，注册进 `dns.fake-ip-filter` 而非 `rules`）。这 4 个**不受任何开关控制、始终生效**。`ruleOptionsEnable.VG` 是 CF/VG 策略组总开关；`CF前置` 控制 `⚡ CF前置`，`VG家宽` 控制 `VG家宽` / `🏠 家宽自动` 且依赖 `CF前置` 开启（`CF前置: false` 时 `VG家宽` 在 `main()` 里被强制关闭）。节点排除（`Script/mihomoScript.js:1088`、`Script/mihomoScript.js:1319`）与 `vgCfGroupNames` 注入都按这两个子开关分别判断。lite 版脚本没有这些引用；静态配置里只有全量版 `Config/mihomoConfig.yaml` 注册了这 4 份规则集（`config-custom-ruleset` 特性），`Config/mihomoConfigLite.yaml` 没有。
 - **规则集下载域名必须走前置直连**：`prefixRules`（`const prefixRules = [`）开头的 `DOMAIN,...,直连` 不是可有可无的优化，是防循环依赖的必需品。provider 下载时要走规则匹配，域名不在直连名单里就会命中 `MATCH,漏网之鱼` 走代理；节点不可用时所有规则集全部拉取失败（实测日志：`[TCP] dial 漏网之鱼 (match Match/) mihomo --> v6.gh-proxy.org:443 error: ... i/o timeout`）。当前已覆盖 `v6.gh-proxy.org`、`gh-proxy.org`、`static-file-global.353355.xyz`（`prefixRules` 里开头那 3 条 `DOMAIN,...,直连`）——2026-11-06 上游换成 `fastly.jsdelivr.net` 时把 `DOMAIN,cdn.jsdmirror.com,直连` 连同注释一起删了，并明确「不要再为 CDN 域名补直连规则」，本 fork 因此只给自有源（gh-proxy）保留直连条目。**这条补丁的锚点也已改为 `insertAfter` 锚 `const prefixRules = [`**，不再押在上游的 CDN 行上。**新增任何非 jsDelivr 的规则集源，必须同时把域名加进这个名单**，否则只在节点全挂时才暴露，极难排查。
 - **配置校验会被两件事打挂，`empty-fallback` 兜不住**：mihomo `-t` 阶段会拒绝 ①`rules` 里引用了未注册的 rule-provider（删 provider 时必须连规则一起删），②`select`/`url-test`/`load-balance` 组 `proxies` 为空数组（`empty-fallback: 'REJECT'` 只在运行时生效）。第 ① 条典型踩法：`GitHub` 开关关掉后 provider 不注册，但 Microsoft 组曾被误留在规则里（`name: 'Microsoft'` 的规则已删）。第 ② 条典型触发：CF/VG 子开关开启且订阅节点全部命中对应正则（`const functionalGroupProxies = svc.includeAll && candidateProxies.length === 0 ? [...allProxyNames] : candidateProxies` 的空组回退兜底）。**验证方式**：`/opt/homebrew/bin/mihomo -d <tmpdir> -f <cfg.yaml> -t`。
-- **同步上游时不能只 diff 一个文件**：上游经常一个提交同时改 `Script/mihomoScript.js`、`Script/Script.js`、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`。2026-10 就漏过一次：上游 `badd718b`「显式定义规则集下载域名规则，避免出现鸡蛋问题」四个文件各 +3 行（在两处 `prefixRules` 与两处 YAML `rules:` 段首插入 `DOMAIN,cdn.jsdmirror.com,直连`），本 fork 当时只 diff 了全量版脚本，整条漏掉，两天后才发现。**正确做法**：先 `curl -s "https://api.github.com/repos/AIsouler/MyClash/commits?per_page=20"` 列出上游提交，再对可疑提交取 `commits/<sha>` 看 `files` 数组，逐个文件核对，而不是只看 `Script/mihomoScript.js`。现在可直接 `node Tools/sync-upstream.js compare --fetch`，它会打印上游每个提交改到的文件并标出 `[改脚本]`。
+- **同步上游时不能只 diff 一个文件**：上游经常一个提交同时改 `Script/mihomoScript.js`、`Script/mihomoScriptLite.js`（旧名 `Script/Script.js`）、`Config/mihomoConfig.yaml`、`Config/mihomoConfigLite.yaml`。2026-10 就漏过一次：上游 `badd718b`「显式定义规则集下载域名规则，避免出现鸡蛋问题」四个文件各 +3 行（在两处 `prefixRules` 与两处 YAML `rules:` 段首插入 `DOMAIN,cdn.jsdmirror.com,直连`），本 fork 当时只 diff 了全量版脚本，整条漏掉，两天后才发现。**正确做法**：先 `curl -s "https://api.github.com/repos/AIsouler/MyClash/commits?per_page=20"` 列出上游提交，再对可疑提交取 `commits/<sha>` 看 `files` 数组，逐个文件核对，而不是只看 `Script/mihomoScript.js`。现在可直接 `node Tools/sync-upstream.js compare --fetch`，它会打印上游每个提交改到的文件并标出 `[改脚本]`。
 - **fork 仓库的 Issues 默认是关闭的，issue 告警会稳定失败**：GitHub 对 fork 出来的仓库把 `has_issues` 设为 `false`，此时 `gh issue create` 报 `the '<owner>/<repo>' repository has disabled issues`。2026-10 排查时先误判成 `gh` 按 remote 猜错仓库（那个问题真实存在，已修），其实根因是功能没开。现已启用，workflow 也加了 `has_issues` 探测：未启用时跳过并给 notice，不刷无意义警告。**排查同类问题时先查 `gh api repos/<owner>/<repo> --jq .has_issues`，别急着怀疑权限。**
 - **workflow 里 `$变量` 后面紧跟中文会把中文并进变量名**：`echo "fail=$fail（应为 1）"` 在 bash 下会去找名为 `fail（` 的变量，展开为空。写带中文的日志时务必用 `${VAR}` 花括号形式，或让变量后跟空格/标点。同理，`if "$BIN" ... -t | tail -1; then` 的退出码是 `tail` 的而非内核的——**校验类命令绝不能接管道后判 `if`**，否则校验形同虚设。
 - **上游「删代码」的提交最阴险：声明被自动合并删掉，而使用点还在**。2026-10 同步上游 `cf3d3f6a`（移除链式代理）时，`链式代理` 开关、`dialerProxyName`、`const chainEnabled`、`const chainGroup` 这些**声明行**在无冲突的情况下被自动删除，而冲突区里保留下来的 `chainEnabled` / `chainGroup` **使用点**还在，于是报 `chainEnabled is not defined` / `chainGroup is not defined`。精简版更隐蔽：`链式代理` 开关被删后，默认值恰好都是 falsy，功能测试仍然全绿，只有 `node Tools/sync-upstream.js compare` 才看得出缺参。**结论**：删功能的提交必须把「声明」和「使用」成对核对，别只看冲突标记。**后续**：上游 `e0eb0da`（2026-11-03）又把链式代理整体恢复了，所以现在这套代码是上游原生的；本 fork 原有的「`dialer-proxy` 只补不覆盖」语义补丁已于同日删除，链式代理完全跟随上游（见下一条）。
 - **本 fork 有意偏离上游的地方**（同步时别顺手改回去）：`负载均衡`、`Meta`、`Line`、`Crypto`、`Reddit`、`PikPak`、`Patreon`、`EHentai` 默认 `false`（上游 `true`，**仅全量版**，补丁 `toggles-default-off`，源自 `d181bb0` 的手改、现已纳入清单；精简版无这些开关）；`VG` 是 CF/VG 总开关，默认 `true`；`CF前置` 默认 `true`、`VG家宽` 默认 `false`（本 fork 独有，补丁 `vg-switch`），即默认保留 `⚡ CF前置` 而不生成 `VG家宽` / `🏠 家宽自动`；`CF前置` 关闭时 `VG家宽` 会被强制关闭（`vg-cf-dependency` 补丁）；`屏蔽代理QUIC流量` 默认 `true`（上游 2026-11-05 起 `false`，**两版都改**，补丁 `quic-default-on`，见下条；上游 2026-11-06 前叫 `屏蔽国外QUIC`）；新增 VG 家宽功能（`vgRegex`、`autoExcludeRegex`、`vgCfGroups`，**仅全量版**），其中 `vgCfGroupNames`（`Script/mihomoScript.js:1307` `默认代理`、`Script/mihomoScript.js:1331` 分流组、`Script/mihomoScript.js:1358` `漏网之鱼`、`Script/mihomoScript.js:1375` GLOBAL；上游 2026-11-12 把分流组的 if/else 收成嵌套三元后，原来的两处分流组引用合并成一处）**有意注入所有分流策略组**，便于把家宽节点作为任意分流目标，不是遗漏；自动选择组里「自动选择」排在 `proxies` 首位（上游排末位，**仅全量版**）。**精简版已无任何 GitHub 补丁**（2026-11-05 按需求删除 `lite-github-switch` / `lite-github-service`，精简版完全跟随上游、没有 `GitHub` 组）。**链式代理已不在偏离清单里**：2026-11-03 起完全跟随上游，连 `dialer-proxy` 语义也不改（上游会覆盖用户已有值、且关闭后不清洗悬空引用，这两点作为已知限制记录在 README）。
 - **`屏蔽代理QUIC流量` 的默认值与实现都变过，且本 fork 有意与上游不同**：上游 2026-11-05 `a65d318` 把默认值从 `true` 改成 `false`，`b9bd75e` 又调了规则细节，最终规则是 `AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT`。**规则实现完全跟随上游，只把默认值改回 `true`**（补丁 `quic-default-on`，两版各一处 `屏蔽代理QUIC流量: false,` → `true`；上游 2026-11-06 `b0ea9e4` 把开关从 `屏蔽国外QUIC` 统一改名成 `屏蔽代理QUIC流量`，补丁的 `anchor` / `marker` / `text` 已同步改名，**默认值不变**）。**两个静态 `Config/*.yaml` 里的同名规则也已取消注释**（上游原样是注释掉的，注释文案改成「本 fork 默认启用」）——该改动由清单特性 `config-quic-enable` 注入，不要再手工编辑 `Config/*.yaml`。同步上游时如果看到这条被判「已存在」而跳过，属正常；如果 `replay` 报锚点找不到，说明上游又改了这行的写法（当前注释是「是否屏蔽非国内目标的 QUIC 流量」），按提示更新 `anchor` 即可。**别把默认值也改成跟随上游**——那是本 fork 明确的取舍，用户升级后 QUIC 仍应被屏蔽。
 - **上游家宽节点组与本 fork VG 家宽是两套语义，别合并**：上游 `d906c45` 的「家宽节点」组用关键词归类（`homeNodeGroupDefinitions`，旧名 `homeRegionDefinitions`，正则 `家宽|住宅|原生\s*IP|家庭宽带|ISP|RES|residential`），受 `生成家宽节点组` 开关控制；本 fork 的 `VG家宽` / `🏠 家宽自动` 只认 `vgRegex` 的 `🏠 XX-家宽-NN` 固定格式，受 `VG家宽` 子开关控制；`⚡ CF前置` 按节点名中的“优选”识别，受 `CF前置` 子开关控制。`VG家宽` 开启时 `buildNodeGroups` 先跳过 VG 节点，`CF前置` 开启时跳过优选节点，避免重复收录。**改任意一边都要先跑相关用例**。`CF前置` 关闭时 `VG家宽` 会被 `main()` 强制关闭，避免只生成半套策略组。
-- **`Tools/sync-upstream.js` 的特性清单是唯一真源**：新增 fork 特性时改 `Tools/lib/feature-manifest.js`，不要只手改脚本——否则下次同步会被上游覆盖。判断注入器是否还准确的方法：把 4 个目标临时换成 `git show upstream/main:<path>` 后跑 `apply`，结果应与工作区**逐字节一致**——直接跑 `node Tools/sync-upstream.js replay` 就行，它做的就是这件事（2026-11-13 起覆盖脚本 + Config 共 4 个文件）。**2026-12-19 上游 `7ff107c` 统一命名后，清单里的 `vg-*` 补丁同时保留旧/新候选锚点与候选级文本**；L1 重建必须在 `merge -X theirs` 后对 4 个派生目标执行 `git checkout "$UPSTREAM_REF" -- ...` 再 `apply`，否则非冲突区残留的旧补丁会被 marker 误判为已存在，留下已重命名的旧变量引用。
+- **`Tools/sync-upstream.js` 的特性清单是唯一真源**：新增 fork 特性时改 `Tools/lib/feature-manifest.js`，不要只手改脚本——否则下次同步会被上游覆盖。判断注入器是否还准确的方法：把 4 个目标临时换成 `git show upstream/main:<path>` 后跑 `apply`，结果应与工作区**逐字节一致**——直接跑 `node Tools/sync-upstream.js replay` 就行，它做的就是这件事（2026-11-13 起覆盖脚本 + Config 共 4 个文件）。**2026-12-19 上游 `7ff107c` 统一命名后，清单里的 `vg-*` 补丁同时保留旧/新候选锚点与候选级文本**；**2026-12-20 上游 `9fbf8ce` 把精简版脚本改名为 `Script/mihomoScriptLite.js`**，派生目标、`flavorOf()`（保留旧名 `Script.js` 兼容）、测试过滤与 workflow 白名单都要同步；L1 重建必须在 `merge -X theirs` 后对 4 个派生目标执行 `git checkout "$UPSTREAM_REF" -- ...` 再 `apply`，否则非冲突区残留的旧补丁会被 marker 误判为已存在，留下已重命名的旧变量引用。
 - **指定设备出口是独立开关**：`指定设备出口` 默认 `true`，`指定设备IP` 默认 `192.168.31.113`；功能实现位于 `Tools/lib/feature-manifest.js` 的 `device-egress` 特性。策略组通过 `serviceConfigs` 条目复用应用分流组候选逻辑（`direct: true`），并通过 `allowPass: true` 把 `PASS` 注入为第一个候选；选择 `PASS` 表示跳过当前来源 IP 规则，继续按后续规则正常分流。Bettbox 会自动获得该开关，且节点候选跟随 `分流组添加所有节点`。规则在 `main()` 的 `newConfig.rules` 中动态展开，不能放进静态 `prefixRules`，否则 Bettbox/测试的运行时 true/false 开关不生效；极简国内外分流模式不生成该规则与组；RFC1918 网段直连规则必须早于 `SRC-IP-CIDR`，`SRC-IP-CIDR` 必须早于 `RULE-SET,private,DIRECT`。
 - **VG 开关的职责边界是收敛过的，别再把无关东西塞进去**：2026-10 做过一次收敛——`custom_proxy` / `custom_direct` 曾和 VG 绑在同一个三元表达式里（关 VG 就整条规则消失），现已解绑为独立「ruleset-builder 自定义规则集」块；`vgRegex` / `autoExcludeRegex` 的节点排除现在分别受 `VG家宽` / `CF前置` 门控（`Script/mihomoScript.js:1088`、`Script/mihomoScript.js:1319`），否则关闭对应子开关时节点会从所有策略组里凭空消失。判断标准：**`VG` 只作为总开关，`CF前置` 与 `VG家宽` 各自只管自己的策略组与节点排除，但 `VG家宽` 依赖 `CF前置` 开启**；自定义规则集、地区组归属、通用节点过滤都与它们无关。
 - **空占位必须用户自填**：两个 `Config/*.yaml` 的 `provider1:` 下，`url` 与 `age-secret-key` 都是空串占位，分别填机场订阅链接与解密私钥；仓库内没有任何已提交的订阅或密钥。

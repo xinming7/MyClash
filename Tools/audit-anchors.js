@@ -36,7 +36,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // 4 个派生目标都要体检：2026-11-13 起 Config 也走补丁清单
 const FILES = {
   full: 'Script/mihomoScript.js',
-  lite: 'Script/Script.js',
+  lite: 'Script/mihomoScriptLite.js',
   'config-full': 'Config/mihomoConfig.yaml',
   'config-lite': 'Config/mihomoConfigLite.yaml',
 };

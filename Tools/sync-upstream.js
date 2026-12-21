@@ -45,7 +45,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // 两处固定改动（头部链接、QUIC 屏蔽启用）；不纳入就只能靠人工解冲突。
 const DEFAULT_FILES = [
   'Script/mihomoScript.js',
-  'Script/Script.js',
+  'Script/mihomoScriptLite.js',
   'Config/mihomoConfig.yaml',
   'Config/mihomoConfigLite.yaml',
 ];

@@ -43,7 +43,7 @@ const MEOW_SCRIPTS = [{ file: 'Script/meowScript.js', label: 'meow 全量版 meo
  * 因此这里按「fork 是否改过该脚本」过滤，而不是照着上游的脚本清单全量跑。
  * 新增 fork 特性时，记得把对应脚本文件名加进 FORK_OWNED_SCRIPTS。
  */
-const FORK_OWNED_SCRIPTS = ['Script/mihomoScript.js', 'Script/Script.js'];
+const FORK_OWNED_SCRIPTS = ['Script/mihomoScript.js', 'Script/mihomoScriptLite.js'];
 const FORK_TEST_SCRIPTS = SCRIPTS.filter((s) => FORK_OWNED_SCRIPTS.includes(s.file));
 
 // 上游若把 fork 脚本从 SCRIPTS 里改名/删掉，上面那行会静默少跑用例，看起来仍是全绿。

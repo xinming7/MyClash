@@ -45,12 +45,12 @@ const FEATURES = [
         anchor: [
           ' * 作者：AIsouler',
           ' * 源仓库：https://github.com/AIsouler/MyClash',
-          ' * 脚本链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/Script.js',
+          ' * 脚本链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScriptLite.js',
         ],
         text: [
           ' * 作者：AIsouler，xinming7',
           ' * 源仓库：https://github.com/xinming7/MyClash',
-          ' * 脚本链接：https://raw.githubusercontent.com/xinming7/MyClash/refs/heads/stable/Script/Script.js',
+          ' * 脚本链接：https://raw.githubusercontent.com/xinming7/MyClash/refs/heads/stable/Script/mihomoScriptLite.js',
         ].join('\n'),
       },
       // 图标基址有意不动：2026-11-05 起跟随上游 `AIsouler/MyClash@main/Icons/svg/`。
@@ -79,7 +79,7 @@ const FEATURES = [
   // 派生目标 Script/mihomoScript.js（只动全量版）把四个开关默认值改成 false，
   // 却没写进清单，导致 replay 报「未声明的漂移」、scheduled upstream-sync 失败。
   // 现把这些默认值纳入清单：上游原版仍是 true，由补丁改成 fork 想要的 false。
-  // 精简版（Script.js）没有这些开关，故 only: 'full'。上游若把任一开关删掉，
+  // 精简版（mihomoScriptLite.js）没有这些开关，故 only: 'full'。上游若把任一开关删掉，
   // 对应补丁会「锚点未找到」报错——届时按意图从本块删除该条即可。
   {
     id: 'toggles-default-off',

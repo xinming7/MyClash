@@ -62,8 +62,8 @@ const CASES = [
     options: '{"指定设备出口":true,"VG":true,"CF前置":true}',
     nodes: NODES,
   },
-  { name: 'lite', script: 'Script/Script.js', options: '{}' },
-  { name: 'lite-chain', script: 'Script/Script.js', options: '{"链式代理":true}', nodes: NODES },
+  { name: 'lite', script: 'Script/mihomoScriptLite.js', options: '{}' },
+  { name: 'lite-chain', script: 'Script/mihomoScriptLite.js', options: '{"链式代理":true}', nodes: NODES },
 ];
 
 const STATIC_CASES = [

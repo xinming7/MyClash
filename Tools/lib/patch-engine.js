@@ -43,11 +43,11 @@ const FLAVOR_LABELS = {
 function flavorOf(filePath) {
   const base = path.basename(filePath);
   if (base === 'mihomoScript.js') return 'full';
-  if (base === 'Script.js') return 'lite';
+  if (base === 'mihomoScriptLite.js' || base === 'Script.js') return 'lite';
   if (base === 'mihomoConfig.yaml') return 'config-full';
   if (base === 'mihomoConfigLite.yaml') return 'config-lite';
   throw new PatchError(
-    `无法识别的目标文件：${base}（只支持 mihomoScript.js / Script.js / mihomoConfig.yaml / mihomoConfigLite.yaml）`,
+    `无法识别的目标文件：${base}（只支持 mihomoScript.js / mihomoScriptLite.js / mihomoConfig.yaml / mihomoConfigLite.yaml）`,
   );
 }
 

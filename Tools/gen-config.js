@@ -22,7 +22,7 @@
  *
  * 示例：
  *   node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true,"CF前置":true,"VG家宽":true}'
- *   node Tools/gen-config.js Script/Script.js /tmp/lite.json
+ *   node Tools/gen-config.js Script/mihomoScriptLite.js /tmp/lite.json
  *   node Tools/gen-config.js Script/mihomoScript.js /tmp/chain.json '{"VG":true,"CF前置":true,"VG家宽":true,"链式代理":true}' \
  *     '{"custom":[{"name":"自建-落地","type":"ss","server":"c.example.com","port":443,"cipher":"aes-256-gcm","password":"x"}],
  *       "subscription":[{"name":"🏠 HK-家宽-01","type":"ss","server":"g.example.com","port":443,"cipher":"aes-256-gcm","password":"x"}]}'

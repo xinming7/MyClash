@@ -29,7 +29,7 @@ const { MEOW_FEATURES } = require('./lib/meow-manifest');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-// 目前只生成全量版。lite 版要加进来时，在这里补一条即可（补丁锚点需按 Script.js 校对）。
+// 目前只生成全量版。lite 版要加进来时，在这里补一条即可（补丁锚点需按 mihomoScriptLite.js 校对）。
 const TARGETS = [
   {
     flavor: 'meow',
