@@ -2,7 +2,7 @@
  * mihomo配置覆写脚本（精简版）
  * 作者：AIsouler，xinming7
  * 源仓库：https://github.com/xinming7/MyClash
- * 脚本链接：https://raw.githubusercontent.com/xinming7/MyClash/refs/heads/stable/Script/Script.js
+ * 脚本链接：https://raw.githubusercontent.com/xinming7/MyClash/refs/heads/stable/Script/mihomoScriptLite.js
  * 友情推荐，非常好用、省电且内存占用低的代理软件：https://github.com/appshubcc/Bettbox
  */
 

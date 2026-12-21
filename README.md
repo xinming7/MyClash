@@ -21,7 +21,7 @@
 
 ## 本 Fork 的改动
 
-本仓库 fork 自 [AIsouler/MyClash](https://github.com/AIsouler/MyClash)。改动集中在全量版脚本 `Script/mihomoScript.js`；精简版脚本 `Script/Script.js` 只额外接入自定义规则集与「屏蔽代理QUIC流量」默认值，其余（含 `GitHub` 分流组）完全跟随上游。链式代理两版都由上游提供，本 fork 不做任何改动。
+本仓库 fork 自 [AIsouler/MyClash](https://github.com/AIsouler/MyClash)。改动集中在全量版脚本 `Script/mihomoScript.js`；精简版脚本 `Script/mihomoScriptLite.js` 只额外接入自定义规则集与「屏蔽代理QUIC流量」默认值，其余（含 `GitHub` 分流组）完全跟随上游。链式代理两版都由上游提供，本 fork 不做任何改动。
 
 - **`GitHub` 分流策略组跟随上游**：该组由上游提供，且**只有全量版有**。本 fork 自 2026-11-05 起不再为精简版补齐——精简版没有 `GitHub` 组，需要请在 Bettbox 里切换到全量版脚本
 - **同步上游增强**：零宽/不可见字符节点名匹配、公共 DNS 过滤项扩充（全量版与精简版均已同步）
@@ -44,7 +44,7 @@
 
 ```text
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScript.js
-https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
+https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLite.js
 ```
 
 > [!NOTE]
@@ -64,7 +64,7 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
 
 | 内核    | 适用客户端                             | 对应文件                                                                                     |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| mihomo  | 绝大多数 mihomo 内核客户端             | `mihomoScript.js` / `Script.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`               |
+| mihomo  | 绝大多数 mihomo 内核客户端             | `mihomoScript.js` / `mihomoScriptLite.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`     |
 | Concord | FlClash 新内核                         | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
 | Meow-RS | Meow（meow-rs 内核的客户端）           | `meowScript.js`（`Config/` 暂无静态配置，需用脚本生成）                                      |
 | Honk    | BoxProxy Honk（Android eBPF 透明代理） | `Honk/config.dae`（由 `mihomoConfig.yaml` 手工转换，**需自行填订阅**）                       |
@@ -116,10 +116,10 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScript.js
 
 - **精简版**
 
-[Script.js](/Script/Script.js)，复制下面这个链接使用👇👇👇
+[mihomoScriptLite.js](/Script/mihomoScriptLite.js)，复制下面这个链接使用👇👇👇
 
 ```text
-https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/Script.js
+https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLite.js
 ```
 
 |                           |
