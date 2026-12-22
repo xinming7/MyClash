@@ -197,6 +197,10 @@ node Tools/audit-anchors.js
 
 > 分发走 `@stable`，同步 workflow 只推 `main`，所以自动同步不会直接影响客户端；但打 tag 发布时 `stable` 会快进到 tag 指向的提交，校验顺序仍不可省。首次真推已于 2026-11-01 演练通过（零变更、238 项测试与 mihomo `-t` 四份配置全绿）；`dry_run` 留给「先看差异再决定推不推」的场景。2026-11-03 起内核校验扩到八份（新增「极简国内外分流模式 + VG」「VG + 链式代理 + 自定义节点」「全量版关闭 VG」「精简版 + 链式代理」），2026-12-07 起随 CF/VG 子开关矩阵（含「CF前置 关闭」回落路径）增至十份；2026-12-04 起同步流程还会真启动 Meow-RS 内核，并检查仓库文档/依赖/CI 的事实一致性。
 
+### 内核版本跟随
+
+mihomo 与 Meow-RS 的版本由 `Tools/lib/kernel-versions.json` 单一管理，`fork-ci` 与 `upstream-sync` 都从这个清单读取版本、资产名和 SHA256。`.github/workflows/kernel-update.yaml` 每天探测新的 stable release；候选版本必须先通过资产校验、mihomo 配置矩阵、Meow 方言断言和 Meow 内核真启动，才会更新清单并开 Draft PR，不直接推 `main`。sing-box 暂无本仓库配置产物，不纳入自动跟随。
+
 ### 发布（tag 驱动）
 
 `stable` 不再手动快进：推一个 `vX.Y.Z` tag 就会触发 `.github/workflows/release.yaml`。

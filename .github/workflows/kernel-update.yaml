@@ -1,0 +1,191 @@
+name: kernel-update
+
+# 长期跟随 mihomo 与 Meow-RS 新内核。只在候选版本通过全部校验后更新版本清单，
+# 并开 Draft PR；不直接推 main。sing-box 当前没有本仓库的配置产物，不在此流程内。
+
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只验证候选版本，不创建 PR'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: kernel-update
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.KERNEL_BUMP_TOKEN || secrets.GITHUB_TOKEN }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 读取当前版本并探测新版本
+        id: detect
+        run: |
+          set -euo pipefail
+          source Tools/kernel-env.sh
+
+          for id in mihomo meow; do
+            case "$id" in
+              mihomo) repo="$MIHOMO_REPO"; current="$MIHOMO_VERSION" ;;
+              meow) repo="$MEOW_REPO"; current="$MEOW_VERSION" ;;
+            esac
+
+            latest=$(gh api "repos/$repo/releases?per_page=30" \
+              --jq '[.[] | select(.prerelease == false and .draft == false) | .tag_name | ltrimstr("v") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0] // ""')
+            echo "  $id: current=$current latest=$latest"
+
+            if [[ -n "$latest" && "$latest" != "$current" ]]; then
+              echo "updated=1" >> "$GITHUB_OUTPUT"
+              echo "${id}_version=$latest" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "dry_run=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 准备候选版本资产
+        if: steps.detect.outputs.updated == '1'
+        id: candidates
+        run: |
+          set -euo pipefail
+
+          download_asset() {
+            local id="$1" version="$2" output="$3"
+            local asset sha repo
+            asset=$(bash Tools/kernel-asset.sh "$id" "$version")
+            case "$id" in
+              mihomo) repo="$MIHOMO_REPO" ;;
+              meow) repo="$MEOW_REPO" ;;
+              *) echo "未知内核：$id" >&2; exit 1 ;;
+            esac
+            sha=$(curl -fsSL --retry 3 "https://github.com/$repo/releases/download/v${version}/${asset}.sha256" | awk '{print $1}')
+            if [[ -z "$sha" ]]; then
+              echo "::error::$id $version 缺少 .sha256 资产，暂不升级"
+              exit 1
+            fi
+            curl -fsSL --retry 3 -o "$output" "https://github.com/$repo/releases/download/v${version}/${asset}"
+            echo "$sha  $output" | sha256sum -c -
+            echo "${sha}" > "${output}.sha256"
+          }
+
+          source Tools/kernel-env.sh
+
+          if [[ -n "${{ steps.detect.outputs.mihomo_version }}" ]]; then
+            download_asset mihomo "${{ steps.detect.outputs.mihomo_version }}" /tmp/mihomo-candidate.gz
+          fi
+          if [[ -n "${{ steps.detect.outputs.meow_version }}" ]]; then
+            download_asset meow "${{ steps.detect.outputs.meow_version }}" /tmp/meow-candidate.tar.gz
+          fi
+
+      - name: 验证候选 mihomo
+        if: steps.detect.outputs.mihomo_version != ''
+        run: |
+          set -euo pipefail
+          gunzip -f /tmp/mihomo-candidate.gz
+          /tmp/mihomo-candidate -v | head -1
+          node Tools/validate-configs.js /tmp/mihomo-candidate
+
+      - name: 验证候选 Meow-RS
+        if: steps.detect.outputs.meow_version != ''
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/meow-candidate-bin
+          tar xzf /tmp/meow-candidate.tar.gz -C /tmp/meow-candidate-bin --strip-components=1
+          /tmp/meow-candidate-bin/meow -v
+          node Tools/build-meow.js --check
+          node Tools/meow-emit.js Script/meowScript.js /tmp/meow-candidate.json '{"VG":true}'
+          MEOW_BIN=/tmp/meow-candidate-bin/meow MEOW_BOOT_TIMEOUT_MS=300000 node Tools/meow-verify.js /tmp/meow-candidate.json
+
+      - name: 更新版本清单
+        if: steps.detect.outputs.updated == '1' && steps.detect.outputs.dry_run != '1'
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = 'Tools/lib/kernel-versions.json';
+          const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const updates = {
+            mihomo: process.env.MIHOMO_NEW_VERSION,
+            meow: process.env.MEOW_NEW_VERSION,
+          };
+          for (const [id, version] of Object.entries(updates)) {
+            if (!version) continue;
+            const shaPath = id === 'mihomo' ? '/tmp/mihomo-candidate.gz.sha256' : '/tmp/meow-candidate.tar.gz.sha256';
+            data[id].version = version;
+            data[id].sha256 = fs.readFileSync(shaPath, 'utf8').trim();
+          }
+          fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+          NODE
+          node Tools/check-kernel-versions.js
+
+      - name: 创建 Draft PR
+        if: steps.detect.outputs.updated == '1' && steps.detect.outputs.dry_run != '1'
+        env:
+          MIHOMO_NEW_VERSION: ${{ steps.detect.outputs.mihomo_version }}
+          MEOW_NEW_VERSION: ${{ steps.detect.outputs.meow_version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="kernel-update/$(date -u +%Y%m%d-%H%M)"
+          git switch -c "$branch"
+          git add Tools/lib/kernel-versions.json
+          git commit -m "chore(kernel): update validated mihomo/meow versions"
+          git push origin "$branch"
+
+          body=$(cat <<EOF
+          自动探测并验证通过的内核版本更新：
+
+          - mihomo: ${MIHOMO_NEW_VERSION:-未变}
+          - Meow-RS: ${MEOW_NEW_VERSION:-未变}
+
+          验证内容：资产 SHA256、mihomo 配置矩阵、Meow 方言断言与内核真启动。
+          EOF
+          )
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --draft \
+            --title "chore(kernel): 更新已验证内核版本" --body "$body"
+
+      - name: 失败告警
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create kernel-update-failed --repo "$GITHUB_REPOSITORY" --color B60205 --description "内核版本探测或验证失败" 2>/dev/null || true
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --label kernel-update-failed --limit 1 --json number --jq '.[0].number' > /tmp/kernel-issue
+          issue=$(cat /tmp/kernel-issue)
+          body="内核版本探测或验证失败。main 未修改。运行记录：$RUN_URL"
+          if [[ -n "$issue" && "$issue" != "null" ]]; then
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "kernel-update 失败" --body "$body" --label kernel-update-failed
+          fi

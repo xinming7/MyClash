@@ -26,8 +26,9 @@
   - 锚点体检：`node Tools/audit-anchors.js [--json] [--strict] [--no-history]`，逐个锚点查「在上游还能不能命中 / 上游历史上被改过几次 / 是否依赖别的补丁的产物」，有死锚点即非 0 退出
   - 文档行号：`node Tools/check-doc-refs.js [--strict] [--fix]`，校验文档里的 `文件:行号` 是否仍指向预期代码；`--fix` 按特征串重新定位（仅唯一命中时改写）
   - 发布漂移：`node Tools/check-release-drift.js [--max-lag-days 7] [--stable ref] [--json]`，查 `stable` 落后 `main` 多少、是否分叉、最新 tag 有没有发出去
+  - 内核版本清单：`node Tools/check-kernel-versions.js`，校验 `Tools/lib/kernel-versions.json` 的版本、资产名、SHA256 与缓存键；`Tools/kernel-env.sh` 给 workflow 导出环境变量，`Tools/download-kernel.sh <mihomo|meow> <output>` 下载并校验
   - 首次需配 upstream：`git remote add upstream https://github.com/AIsouler/MyClash.git`
-- 配置校验：`node Tools/validate-configs.js /opt/homebrew/bin/mihomo`（一次跑十份配置；CI 固定 mihomo 1.19.33）
+- 配置校验：`node Tools/validate-configs.js /opt/homebrew/bin/mihomo`（一次跑十一份配置；CI 版本由 `Tools/lib/kernel-versions.json` 固定，当前 mihomo 1.19.35）
   - 生成待校验产物：`node Tools/gen-config.js Script/mihomoScript.js /tmp/full.json '{"VG":true}'` 与 `node Tools/gen-config.js Script/mihomoScriptLite.js /tmp/lite.json`
   - 产物是 JSON 但可直接喂 mihomo（JSON ⊂ YAML）；生成器遇空策略组即非 0 退出
 - meow 版（生成物，见「Meow-RS 变体」）：
@@ -87,10 +88,11 @@ fork 从未注入特性（没有自定义规则集、没有 VG）；`run-fork-te
 
 ## 部署与 CI
 
-五个 workflow：`format_and_test.yaml`（**上游原样，不要改**）、`fork-ci.yaml`（fork 自己的校验）、`upstream-sync.yaml`（自动同步上游）、`release.yaml`（打 tag 后快进 stable）、`release-drift.yaml`（stable 积压告警）。
+六个 workflow：`format_and_test.yaml`（**上游原样，不要改**）、`fork-ci.yaml`（fork 自己的校验）、`upstream-sync.yaml`（自动同步上游）、`kernel-update.yaml`（内核版本探测与验证）、`release.yaml`（打 tag 后快进 stable）、`release-drift.yaml`（stable 积压告警）。
 
 - `format_and_test`（**上游文件，保持原样**）：`push`（`main` + `Script/*`、`Test/**`、`**/*.yaml|yml`、`.prettierrc*`）+ 同路径 PR + `workflow_dispatch`；job `format` 跑 `prettier --write` 并以 bot 提交 `chore: auto format`，job `test` 跑 `node Test/run-tests.js`。它只覆盖上游自己的逻辑，**fork 需要的东西一律不往这里加**。
-- `fork-ci`（fork 自己的校验，新文件，随便改）：同样路径 + `Tools/**` + `**/*.md` + `Config/*`。单 job `check`，顺序是 ①`pnpm exec prettier --check`（版本锁在根 `package.json`）②`node Tools/sync-upstream.js verify` ③`node Test/run-tests.js` ④`node Test/run-fork-tests.js` ⑤`node Tools/check-doc-refs.js --strict` ⑥`node Tools/check-repo-facts.js`。**verify 放在测试前**，因为它秒级返回，且是唯一能发现「特性被上游删掉但测试仍全绿」的检查。
+- `fork-ci`（fork 自己的校验，新文件，随便改）：同样路径 + `Tools/**` + `**/*.md` + `Config/*`。单 job `check`，顺序是 ①`pnpm exec prettier --check`（版本锁在根 `package.json`）②`node Tools/check-kernel-versions.js` ③`node Tools/sync-upstream.js verify` ④Meow 产物生成/方言断言/内核真启动 ⑤mihomo 十一分配置校验 ⑥`node Test/run-tests.js` ⑦`node Test/run-fork-tests.js` ⑧`node Tools/check-doc-refs.js --strict` ⑨`node Tools/check-repo-facts.js`。**verify 放在测试前**，因为它秒级返回，且是唯一能发现「特性被上游删掉但测试仍全绿」的检查。
+- `kernel-update`（内核版本长期跟随）：每天 21:30 UTC 探测 mihomo 与 Meow-RS 的 stable release，忽略 prerelease；候选版本必须先通过资产 SHA256、mihomo 配置矩阵、Meow 方言断言与内核真启动，才更新 `Tools/lib/kernel-versions.json` 并开 Draft PR。默认不直接推 `main`；`KERNEL_BUMP_TOKEN` 可选，用于让 PR 上的 workflow 正常触发。sing-box 当前没有本仓库配置产物，不纳入此流程。
 - 为什么拆两份：`format_and_test.yaml` 是上游的施工区，每往里加一行就等于给上游改动埋一个合并冲突（2026-11-13 的 `Test/run-tests.js` 冲突就是这么来的）。代价是 CI 多跑一次上游测试（约 20 秒）。
 - `release` 与 `release-drift` 的细节见「分发与发布」。
 - **`upstream-sync` 推 main 不会触发 `fork-ci` / `format_and_test`**：它用 workflow 自带的 `GITHUB_TOKEN` 推送，而 GitHub
@@ -141,7 +143,7 @@ git push origin vX.Y.Z        # 触发 release workflow，它把 stable 快进�
 
 **八项校验** = verify（特性在位）/ 幂等（二次 `apply` 注入 0 处）/ replay（逐字节）/ Meow-RS 生成物、方言与真启动 / 测试（上游 + fork 两套）/ mihomo `-t` / 文档行号 / 仓库事实一致性。最后两项必须放在同步流程内部，因为 `GITHUB_TOKEN` 的 push 不会触发 `fork-ci`（见「部署与 CI」）。
 
-内核校验用 `Tools/gen-config.js` 生成九份动态产物，连同两个静态 YAML 一起交给 mihomo `-t`（共十一份）：`full-default`（默认值，`VG: true`、`CF前置: true`、`VG家宽: false`，验最常用路径）、`full-vg-home`（CF 与 VG 家宽同时开启）、`full-noVG`（总开关关闭，验证节点回落与策略组引用）、`full-noCF`（CF前置 关闭且 `VG家宽: true`，验证 `VG家宽` 被强制关闭与节点回落）、`full-minimal`（`极简国内外分流模式` + CF/VG，验解构默认值兜底；选项键必须与脚本里 `ruleOptionsEnable` 的字段名逐字一致）、`full-chain`（CF/VG + `链式代理`，并用第 4 个参数注入自定义节点与 🏠/优选 节点，验特性共存）、`full-device-egress`（`指定设备出口: true` + CF/VG，验来源 IP 规则与专用策略组）、`lite`（精简版默认）、`lite-chain`（精简版 + `链式代理`）。第 4 个参数支持 `{custom:[...],subscription:[...]}`：前者写进脚本的 `customProxyConfigs`，后者追加进订阅节点——链式代理在没有自定义节点时会直接抛错，CF 前置与 VG 家宽组也要订阅里真有对应节点才会生成，没有这个入口这些路径永远进不了内核校验。产物直接输出 JSON —— JSON 是 YAML 1.2 子集，mihomo 可直接解析，所以不需要引入 YAML 依赖。内核版本固定 `1.19.33` 并缓存。这一步补的是「单元测试全绿但配置非法」的盲区：测试验的是逻辑，验不了内核认不认。
+内核校验用 `Tools/gen-config.js` 生成九份动态产物，连同两个静态 YAML 一起交给 mihomo `-t`（共十一份）：`full-default`（默认值，`VG: true`、`CF前置: true`、`VG家宽: false`，验最常用路径）、`full-vg-home`（CF 与 VG 家宽同时开启）、`full-noVG`（总开关关闭，验证节点回落与策略组引用）、`full-noCF`（CF前置 关闭且 `VG家宽: true`，验证 `VG家宽` 被强制关闭与节点回落）、`full-minimal`（`极简国内外分流模式` + CF/VG，验解构默认值兜底；选项键必须与脚本里 `ruleOptionsEnable` 的字段名逐字一致）、`full-chain`（CF/VG + `链式代理`，并用第 4 个参数注入自定义节点与 🏠/优选 节点，验特性共存）、`full-device-egress`（`指定设备出口: true` + CF/VG，验来源 IP 规则与专用策略组）、`lite`（精简版默认）、`lite-chain`（精简版 + `链式代理`）。第 4 个参数支持 `{custom:[...],subscription:[...]}`：前者写进脚本的 `customProxyConfigs`，后者追加进订阅节点——链式代理在没有自定义节点时会直接抛错，CF 前置与 VG 家宽组也要订阅里真有对应节点才会生成，没有这个入口这些路径永远进不了内核校验。产物直接输出 JSON —— JSON 是 YAML 1.2 子集，mihomo 可直接解析，所以不需要引入 YAML 依赖。内核版本由 `Tools/lib/kernel-versions.json` 固定并缓存（当前 mihomo 1.19.35、Meow-RS 0.33.1）。这一步补的是「单元测试全绿但配置非法」的盲区：测试验的是逻辑，验不了内核认不认。
 
 三级降级：
 

@@ -45,6 +45,11 @@ function main() {
   const readme = read('README.md');
   const forkCi = read('.github/workflows/fork-ci.yaml');
   const sync = read('.github/workflows/upstream-sync.yaml');
+  const kernelUpdate = read('.github/workflows/kernel-update.yaml');
+  const kernelUpdateSteps = kernelUpdate
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
 
   check('根 package.json 使用 pnpm 且固定 Prettier', () => {
     assert(rootPkg.packageManager && rootPkg.packageManager.startsWith('pnpm@'), 'packageManager 不是 pnpm');
@@ -89,6 +94,22 @@ function main() {
     assert(sync.includes('Tools/meow-verify.js'), 'upstream-sync 未执行 meow-verify.js');
     assert(sync.includes('Tools/validate-configs.js'), 'upstream-sync 未复用 validate-configs.js');
     assert(sync.includes('pnpm install --frozen-lockfile'), 'upstream-sync 未使用 pnpm frozen-lockfile');
+  });
+
+  check('内核版本清单是 fork CI 的单一真源', () => {
+    assert(fs.existsSync(path.join(ROOT, 'Tools/lib/kernel-versions.json')), '缺少内核版本清单');
+    assert(fs.existsSync(path.join(ROOT, 'Tools/kernel-env.sh')), '缺少内核版本环境变量脚本');
+    assert(fs.existsSync(path.join(ROOT, 'Tools/kernel-asset.sh')), '缺少内核资产名助手脚本');
+    assert(fs.existsSync(path.join(ROOT, 'Tools/download-kernel.sh')), '缺少内核下载脚本');
+    assert(fs.existsSync(path.join(ROOT, '.github/workflows/kernel-update.yaml')), '缺少 kernel-update workflow');
+    assert(forkCi.includes('Tools/kernel-env.sh'), 'fork-ci 未读取内核版本清单');
+    assert(sync.includes('Tools/kernel-env.sh'), 'upstream-sync 未读取内核版本清单');
+    assert(kernelUpdate.includes('Tools/kernel-env.sh'), 'kernel-update 未读取内核版本清单');
+    assert(!forkCi.includes('VER=0.30.0'), 'fork-ci 仍有硬编码 meow 版本');
+    assert(!forkCi.includes('VER=1.19.33'), 'fork-ci 仍有硬编码 mihomo 版本');
+    assert(!sync.includes('VER=0.30.0'), 'upstream-sync 仍有硬编码 meow 版本');
+    assert(!sync.includes('VER=1.19.33'), 'upstream-sync 仍有硬编码 mihomo 版本');
+    assert(!/sing-box/.test(kernelUpdateSteps), 'kernel-update 不应包含 sing-box 步骤');
   });
 
   if (problems.length > 0) {

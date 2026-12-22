@@ -62,6 +62,9 @@ jobs:
           pnpm exec prettier --check "Script/*.js" "Tools/**/*.js" "Test/suites/*.js"
           "Test/run-fork-tests.js" ".github/workflows/*.yaml" "Config/*.yaml"
 
+      - name: check kernel version manifest
+        run: node Tools/check-kernel-versions.js
+
       # fork 特性是否完整：上游删掉代码导致特性丢失时，测试可能仍然全绿（默认值恰好相同），
       # 这一步是唯一能提前发现「隐性回归」的检查。
       - name: verify fork features
@@ -78,13 +81,20 @@ jobs:
 
       # `meow -t` 是 offline validation，检不出 nameserver-policy 这类致命项（实测过），
       # 所以这里真要起一次进程。版本与 sha256 固定，升级内核时先手动跑通再改这里。
-      - name: download meow kernel
+      - name: load kernel versions
+        id: kernels
         run: |
-          VER=0.30.0
-          SHA=026b29702521b0c168a579de2822bb0106c726355e926612b31da5fd5759e39f
-          URL=https://github.com/meow-rs/meow-rs/releases/download/v${VER}/meow-v${VER}-x86_64-unknown-linux-gnu.tar.gz
-          curl -fsSL -o /tmp/meow.tar.gz "$URL"
-          echo "${SHA}  /tmp/meow.tar.gz" | sha256sum -c -
+          source Tools/kernel-env.sh
+          echo "meow_version=$MEOW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "meow_cache_key=$MEOW_CACHE_KEY" >> "$GITHUB_OUTPUT"
+          echo "mihomo_version=$MIHOMO_VERSION" >> "$GITHUB_OUTPUT"
+          echo "mihomo_cache_key=$MIHOMO_CACHE_KEY" >> "$GITHUB_OUTPUT"
+
+      - name: download meow kernel
+        env:
+          MEOW_VERSION: ${{ steps.kernels.outputs.meow_version }}
+        run: |
+          bash Tools/download-kernel.sh meow /tmp/meow.tar.gz
           mkdir -p /tmp/meow-bin && tar xzf /tmp/meow.tar.gz -C /tmp/meow-bin --strip-components=1
           /tmp/meow-bin/meow -v
 
@@ -92,6 +102,18 @@ jobs:
       # 才监听控制器（0.29.0 只要 15s），所以这里把启动上限放到 300s。
       - name: verify meow kernel accepts the config
         run: MEOW_BIN=/tmp/meow-bin/meow MEOW_BOOT_TIMEOUT_MS=300000 node Tools/meow-verify.js /tmp/meow.json
+
+      - name: download mihomo kernel
+        env:
+          MIHOMO_VERSION: ${{ steps.kernels.outputs.mihomo_version }}
+        run: |
+          bash Tools/download-kernel.sh mihomo /tmp/mihomo.gz
+          gunzip -f /tmp/mihomo.gz
+          chmod +x /tmp/mihomo
+          /tmp/mihomo -v | head -1
+
+      - name: validate generated configs with mihomo
+        run: node Tools/validate-configs.js /tmp/mihomo
 
       # 两个入口都要跑：上游套件 + fork 套件（fork 用例不再挂在上游的 run-tests.js 里）
       - name: run upstream tests
