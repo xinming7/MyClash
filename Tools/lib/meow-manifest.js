@@ -300,8 +300,6 @@ const MEOW_FEATURES = [
         anchor: [
           '/**',
           ' * 过滤并标准化节点：剔除内置/信息节点、按配置过滤、去重、修复 dialer-proxy 引用，空列表时抛错',
-          ' */',
-          'function filterAndNormalizeProxies(config) {',
         ],
         text: [
           '// meow-rs 不支持的协议类型：脚本侧提前剔除（类型清单见 Docs/MeowRS适配方案.md 实证 #18）',
@@ -315,16 +313,12 @@ const MEOW_FEATURES = [
         id: 'meow-unsupported-types-apply',
         why: '接在现有过滤链上，保持 direct/reject/rematch 的既有语义不变',
         marker: /if \(meowUnsupportedProxyTypes\.has\(type\)\) return false;/,
-        op: 'replace',
+        op: 'insertAfter',
         anchor: [
           '  const filteredRawProxies = originalProxies.filter((proxy) => {',
           "  const type = String(proxy.type ?? '').toLowerCase();",
-          "  if (type === 'direct' || type === 'reject' || type === 'rematch') return false;",
         ],
         text: [
-          '  const filteredRawProxies = originalProxies.filter((proxy) => {',
-          "    const type = String(proxy.type ?? '').toLowerCase();",
-          "    if (type === 'direct' || type === 'reject' || type === 'rematch') return false;",
           '    if (meowUnsupportedProxyTypes.has(type)) return false;',
           '    // meow 的 trojan 适配器只有 TLS+TCP：带 ws 的 trojan 下发后必然连不上（实证 #19）',
           "    if (type === 'trojan' && String(proxy.network ?? '').toLowerCase() === 'ws') return false;",
