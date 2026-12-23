@@ -20,7 +20,6 @@ const ruleOptionsEnable = {
   // 基础策略组
   手动选择: true, // 是否启用手动选择策略组
   自动选择: true, // 是否启用自动选择策略组
-  负载均衡: false, // 是否启用负载均衡策略组
 
   // 以下为分流策略配置
   FCM: true, // GoogleFCM服务
@@ -362,7 +361,7 @@ const baseRuleProviders = {
 // 策略组公共配置
 const groupBaseOption = {
   timeout: 5000,
-  url: 'https://www.apple.com/library/test/success.html',
+  url: 'https://captive.apple.com',
   'max-failed-times': 3,
   'empty-fallback': 'REJECT',
 };
@@ -385,24 +384,6 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
-// load-balance策略组通用配置
-const loadBalanceBaseOption = {
-  ...groupBaseOption,
-  type: 'load-balance',
-  interval: 600,
-  lazy: true,
-  strategy: 'sticky-sessions',
-  'exclude-type': 'direct',
-  icon: `${iconBaseUrl}RoundRobin.svg`,
-  hidden: true,
-};
-
-// VG 家宽节点正则（匹配国旗前缀可选：🇭🇰 🏠 HK-家宽-01 或 🏠 HK-家宽-01）
-const vgRegex = /^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s)?🏠 [A-Z]{2}-家宽-\d{2}$/u;
-
-// 自动选择/负载均衡需要排除的节点关键词（VG 家宽格式由 vgRegex 独立判断）
-const autoExcludeRegex = /优选/;
-
 // 定义基础策略组
 const baseGroups = [
   {
@@ -416,12 +397,6 @@ const baseGroups = [
     baseOption: urlTestBaseOption,
     includeAll: true,
     icon: `${iconBaseUrl}Auto.svg`,
-  },
-  {
-    name: '负载均衡',
-    baseOption: loadBalanceBaseOption,
-    includeAll: true,
-    icon: `${iconBaseUrl}RoundRobin.svg`,
   },
 ];
 
