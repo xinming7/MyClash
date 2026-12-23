@@ -4,7 +4,7 @@
  * 源仓库：https://github.com/xinming7/MyClash
  * 脚本链接：https://raw.githubusercontent.com/xinming7/MyClash/refs/heads/stable/Script/meowScript.js
  * 兼容说明：已按 meow-rs 兼容性测试裁剪不支持的写法（DNS 出口标签、nameserver-policy 的 system、
- *           内嵌 RULE-SET 的 QUIC 规则、sticky-sessions、TUN 扩展键、openvpn 等协议）
+ *           内嵌 RULE-SET 的 QUIC 规则、TUN 扩展键、openvpn 等协议）
  *
  * 本文件由 Tools/build-meow.js 生成，请勿手工修改——改 Tools/lib/meow-manifest.js 后重跑生成。
  * 差异清单与实测依据见 Docs/MeowRS适配方案.md。
@@ -26,7 +26,6 @@ const ruleOptionsEnable = {
   // 基础策略组
   手动选择: true, // 是否启用手动选择策略组
   自动选择: true, // 是否启用自动选择策略组
-  负载均衡: false, // 是否启用负载均衡策略组
 
   // 以下为分流策略配置
   FCM: true, // GoogleFCM服务
@@ -367,7 +366,7 @@ const baseRuleProviders = {
 // 策略组公共配置
 const groupBaseOption = {
   timeout: 5000,
-  url: 'https://www.apple.com/library/test/success.html',
+  url: 'https://captive.apple.com',
   'max-failed-times': 3,
   'empty-fallback': 'REJECT',
 };
@@ -390,18 +389,6 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
-// load-balance策略组通用配置
-const loadBalanceBaseOption = {
-  ...groupBaseOption,
-  type: 'load-balance',
-  interval: 600,
-  lazy: true,
-  strategy: 'consistent-hashing',
-  'exclude-type': 'direct',
-  icon: `${iconBaseUrl}RoundRobin.svg`,
-  hidden: true,
-};
-
 // VG 家宽节点正则（匹配国旗前缀可选：🇭🇰 🏠 HK-家宽-01 或 🏠 HK-家宽-01）
 const vgRegex = /^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s)?🏠 [A-Z]{2}-家宽-\d{2}$/u;
 
@@ -421,12 +408,6 @@ const baseGroups = [
     baseOption: urlTestBaseOption,
     includeAll: true,
     icon: `${iconBaseUrl}Auto.svg`,
-  },
-  {
-    name: '负载均衡',
-    baseOption: loadBalanceBaseOption,
-    includeAll: true,
-    icon: `${iconBaseUrl}RoundRobin.svg`,
   },
 ];
 

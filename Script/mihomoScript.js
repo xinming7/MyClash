@@ -384,6 +384,12 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
+// VG 家宽节点正则（匹配国旗前缀可选：🇭🇰 🏠 HK-家宽-01 或 🏠 HK-家宽-01）
+const vgRegex = /^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s)?🏠 [A-Z]{2}-家宽-\d{2}$/u;
+
+// 自动选择/负载均衡需要排除的节点关键词（VG 家宽格式由 vgRegex 独立判断）
+const autoExcludeRegex = /优选/;
+
 // 定义基础策略组
 const baseGroups = [
   {

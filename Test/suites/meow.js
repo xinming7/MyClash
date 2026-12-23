@@ -60,15 +60,10 @@ function runMeowTests(h, api, ctx = {}) {
 
   h.section('meow 版 · 顶层与策略组方言');
 
-  h.test('负载均衡策略是内核支持的两种之一', () => {
-    // 本 fork 全量版默认关闭「负载均衡」组（见 feature-manifest 的 toggles-default-off），
-    // 因此这里显式打开开关来覆盖 load-balance 方言，不依赖默认值。
+  h.test('上游移除负载均衡组后不再生成 load-balance', () => {
     const cfg = withOptions(api, { VG: true, 负载均衡: true }, () => api.main(fx.typicalSubscription()));
     const lb = (cfg['proxy-groups'] || []).filter((g) => g.type === 'load-balance');
-    h.assert(lb.length > 0, '打开负载均衡开关后应生成负载均衡组');
-    for (const g of lb) {
-      h.assert(['round-robin', 'consistent-hashing'].includes(g.strategy), `${g.name} 的策略是 ${g.strategy}`);
-    }
+    h.assert(lb.length === 0, '负载均衡已由上游移除，不应再生成 load-balance 组');
   });
 
   h.test('TUN 不含 meow 不支持的字段', () => {

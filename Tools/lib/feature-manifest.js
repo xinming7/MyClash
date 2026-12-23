@@ -76,24 +76,17 @@ const FEATURES = [
   },
 
   // 2026-11-30 提交 d181bb0「Disable load balancing and several services」直接手改了
-  // 派生目标 Script/mihomoScript.js（只动全量版）把四个开关默认值改成 false，
+  // 派生目标 Script/mihomoScript.js（只动全量版）把若干开关默认值改成 false，
   // 却没写进清单，导致 replay 报「未声明的漂移」、scheduled upstream-sync 失败。
   // 现把这些默认值纳入清单：上游原版仍是 true，由补丁改成 fork 想要的 false。
   // 精简版（mihomoScriptLite.js）没有这些开关，故 only: 'full'。上游若把任一开关删掉，
   // 对应补丁会「锚点未找到」报错——届时按意图从本块删除该条即可。
+  // 2026-12-23 上游 dd58a50 彻底移除负载均衡组，toggle-lb-off 随之删除。
   {
     id: 'toggles-default-off',
-    title: '精简策略组：负载均衡 / Meta / Line / Crypto / Reddit / PikPak / Patreon / EHentai 默认关闭（仅全量版）',
+    title: '精简策略组：Meta / Line / Crypto / Reddit / PikPak / Patreon / EHentai 默认关闭（仅全量版）',
     only: 'full',
     patches: [
-      {
-        id: 'toggle-lb-off',
-        why: '本 fork 全量版默认不生成负载均衡组，减少无用策略组（精简版无此开关）',
-        marker: /负载均衡: false, \/\/ 是否启用负载均衡策略组/,
-        op: 'replace',
-        anchor: '  负载均衡: true, // 是否启用负载均衡策略组',
-        text: '  负载均衡: false, // 是否启用负载均衡策略组',
-      },
       {
         id: 'toggle-meta-off',
         why: '本 fork 全量版默认关闭 Meta 分流组',

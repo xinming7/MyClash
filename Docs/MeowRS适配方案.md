@@ -158,12 +158,12 @@
   3. **用顺序近似**：把 `AND,((NETWORK,UDP),(DST-PORT,443)),REJECT` 放在所有国内直连规则之后。域名类 CN 已被 `geolocation-cn` 命中直连，效果接近原意；缺点是纯 IP 的 CN 目标仍可能误杀
 - **影响**：中。**不要用 `SUB-RULE` 替代**——实证 #7，meow 的 `SUB-RULE` 不接受 target，`SUB-RULE,块,组` 整条被丢，等于没写
 
-### M6 `meow-lb-strategy` — 负载均衡策略
+### M6 `meow-lb-strategy` — 已撤回（2026-12-23）
 
-- **位置**：`:368` `loadBalanceBaseOption.strategy = 'sticky-sessions'`
-- **原因**：实证 #9，meow 只认 `round-robin` / `consistent-hashing`，`sticky-sessions` 让**整个 `负载均衡` 组被丢弃**，并连带 `默认代理`、`GLOBAL`、所有引用它的分流组少一个成员（实测：`默认代理` 成员 9 → 7）
-- **改法**：`consistent-hashing`（最接近"同一目标走同一节点"的原意）
-- **影响**：高。不改不报错但策略组静默消失，用户会在面板里找不到入口
+- **原位置**：`loadBalanceBaseOption.strategy = 'sticky-sessions'`
+- **原原因**：实证 #9，meow 只认 `round-robin` / `consistent-hashing`，`sticky-sessions` 会让整个 `负载均衡` 组被丢弃
+- **撤回原因**：上游 `dd58a50` 已从 mihomo 全量版彻底移除 `负载均衡` 策略组，mihomo 与 meow 两版都不再生成它，因此不再需要改策略
+- **现状**：`MEOW_FEATURES` 中不再有 `meow-load-balance-strategy`；若出现 `load-balance` 组，测试应直接失败
 
 ### M7 `meow-tun-keys` — 删 TUN 的不可用字段
 
@@ -316,7 +316,7 @@
 
 1. `dns.default-nameserver` / `dns.proxy-server-nameserver` 里**不得出现** `#` 或 `?proxy=`
 2. 全文不得出现 `#DIRECT` / `#默认代理` / `'system'`
-3. `proxy-groups[*].strategy` 不得为 `sticky-sessions`
+3. 不得生成 `type: load-balance` 策略组（上游已整体移除）
 4. 不得有 `tun.stack` / `tun.auto-redirect` / `tun.strict-route` / `tun.auto-detect-interface` / `tun.congestion-controller` / `keep-alive-interval`
 5. `proxies[*].type` ⊆ 白名单（§7 #18）
 6. `hysteria2` 节点不得带 `ech-opts`
@@ -340,7 +340,7 @@ node Tools/meow-verify.js /tmp/meow.yaml   # 第二道：真启动 + 探活 + �
 
 | 场景                   | 做法                                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------------- |
-| 与 mihomo 版对照       | 同订阅分别生成，diff 组名/规则名，差异必须**只有** M5/M6/M9/M10 解释得通的那几项        |
+| 与 mihomo 版对照       | 同订阅分别生成，diff 组名/规则名，差异必须**只有** M5/M9/M10 解释得通的那几项           |
 | 家宽订阅（含 openvpn） | 用含 `🏠 XX-家宽-NN` 的夹具，确认 `VG家宽`/`🏠 家宽自动` 是"补 REJECT 保住"而不是"消失" |
 | 私有 DNS 订阅          | 夹具里带 `dns.nameserver` 自定义条目，确认 `stripDnsSuffix` 改写正确                    |
 | 真机                   | 手机端至少验证：SS/Trojan 各一条能通；VLESS/Hysteria2 是否可用（决定文档措辞）          |
@@ -350,7 +350,7 @@ node Tools/meow-verify.js /tmp/meow.yaml   # 第二道：真启动 + 探活 + �
 ## 9. 落地顺序（建议分 3 个 PR）
 
 1. **P1 只做生成链路，不改行为**：`Tools/lib/meow-manifest.js`（仅 M1–M4，DNS 四项）+ `Tools/build-meow.js` + 生成 `Script/meowScript.js` + CI 的 `--check` 与 `meow-verify`。目标：能启动、DNS 正确。
-2. **P2 修语义差异**：M5（QUIC 规则，需先定方案）、M6（负载均衡）、M7/M8（TUN 与 keepalive）+ 产物断言 1–6 条。
+2. **P2 修语义差异**：M5（QUIC 规则，需先定方案）、M7/M8（TUN 与 keepalive）+ 产物断言 1–6 条。
 3. **P3 修节点与引用完整性**：M9（类型白名单）、M10（空组兜底）+ 断言 7–9 条 + `Docs/MeowRS.md` + README/AGENTS 更新 + 可选静态 `Config/meowConfig*.yaml`。
 
 每个 PR 都要先回答 AGENTS.md 里那条约定：**README 要不要改、改哪几行**，等确认后再提交。
