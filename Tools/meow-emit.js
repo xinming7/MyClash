@@ -79,6 +79,13 @@ function assertMeow(cfg) {
     if (list.some((v) => String(v).trim() === 'system')) {
       problems.push(`dns.nameserver-policy['${key}'] 使用了 system`);
     }
+    for (const entry of list) {
+      const s = String(entry);
+      if (!/^https?:\/\//.test(s)) continue;
+      if (s.includes('#') || !s.includes('?proxy=')) {
+        problems.push(`dns.nameserver-policy['${key}'] 加密 DNS 未正确使用 ?proxy=：${s}`);
+      }
+    }
   }
 
   // 4b. proxy-server-nameserver-policy 必须被生成期删掉：meow 0.30 会把它当 nameserver-policy 解析，

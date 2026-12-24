@@ -163,6 +163,36 @@ const MEOW_FEATURES = [
         anchor: "if (suffix.includes('direct') || suffix.includes('直连')) return prefix + '#DIRECT';",
         text: "  if (suffix.includes('direct') || suffix.includes('直连')) return prefix + '?proxy=DIRECT';",
       },
+      {
+        id: 'meow-strip-dns-proxy-param',
+        why: 'meow 版 foreignDns 已带 ?proxy=，上游 stripDnsSuffix 只按 # 截断会漏剥，后续再拼 #组名 会产生双标签',
+        marker: /const proxyIndex = raw\.indexOf\('\?proxy='\);/,
+        op: 'replace',
+        anchor: [
+          'function stripDnsSuffix(dns) {',
+          '  const str = String(dns);',
+          "  const hashIndex = str.indexOf('#');",
+        ],
+        text: [
+          'function stripDnsSuffix(dns) {',
+          '  const raw = String(dns);',
+          "  const proxyIndex = raw.indexOf('?proxy=');",
+          '  const str = proxyIndex === -1 ? raw : raw.slice(0, proxyIndex);',
+          "  const hashIndex = str.indexOf('#');",
+        ].join('\n'),
+      },
+      {
+        id: 'meow-ruleset-dns-policy-tag',
+        why: '上游 b4311ed 新增分流组 nameserver-policy：DoH 拼 #组名 会被 meow 当 SNI，必须拼 ?proxy=组名',
+        marker: /\? `\$\{dns\}\?proxy=\$\{svc\.name\}`/,
+        op: 'replace',
+        anchor: '    const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);',
+        text: [
+          '    const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
+          '      /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${svc.name}` : `${dns}#${svc.name}`,',
+          '    );',
+        ].join('\n'),
+      },
     ],
   },
   {

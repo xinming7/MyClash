@@ -57,6 +57,10 @@ const FORBIDDEN = [
   { id: 'keep-alive-legacy', re: /newConfig\['keep-alive-interval'\]/ },
   { id: 'quic-nested-ruleset', re: /RULE-SET,cn_ip,no-resolve/ },
   { id: 'strip-dns-hash-tag', re: /return prefix \+ '#DIRECT'/ },
+  {
+    id: 'ruleset-policy-doh-hash-tag',
+    re: /const groupDns = foreignDnsWithoutSuffix\.map\(\(dns\) => `\$\{dns\}#\$\{svc\.name\}`\)/,
+  },
   // meow 的 trojan 只支持 TLS+TCP，带 ws 的节点下发即死：生成物里不能再出现这种组合
   { id: 'trojan-ws-node', re: /type:\s*'trojan'[^}]*network:\s*'ws'/ },
   { id: 'tun-tcp-dns-hijack', re: /'dns-hijack': \['any:53', 'tcp:\/\/any:53'\]/ },
@@ -66,6 +70,7 @@ const REQUIRED = [
   { id: 'prune-called', re: /pruneUnavailableGroups\(newConfig\);/ },
   { id: 'unsupported-type-filter', re: /meowUnsupportedProxyTypes\.has\(type\)/ },
   { id: 'foreign-dns-proxy-tag', re: /dns-query\?proxy=默认代理/ },
+  { id: 'ruleset-policy-doh-proxy-param', re: /\? `\$\{dns\}\?proxy=\$\{svc\.name\}`/ },
   { id: 'trojan-ws-filter', re: /type === 'trojan' && String\(proxy\.network/ },
   { id: 'node-legacy-key-strip', re: /delete proxy\['alterId'\];/ },
   { id: 'group-tuning-strip', re: /delete group\['empty-fallback'\];/ },

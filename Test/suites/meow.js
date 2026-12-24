@@ -49,6 +49,24 @@ function runMeowTests(h, api, ctx = {}) {
     }
   });
 
+  h.test('nameserver-policy 分流组策略的加密 DNS 用 ?proxy=组名，不与 # 混用（上游 b4311ed）', () => {
+    const policy = base.dns['nameserver-policy'] || {};
+    const groupNames = new Set((base['proxy-groups'] || []).map((g) => g.name));
+    const ruleSetKeys = Object.keys(policy).filter(
+      (k) => k.startsWith('rule-set:') && !['rule-set:private', 'rule-set:cn'].includes(k),
+    );
+    h.assert(ruleSetKeys.length > 0, '未生成分流组 nameserver-policy（上游 b4311ed 起默认生成）');
+    for (const key of ruleSetKeys) {
+      const entries = tags(policy[key]);
+      for (const entry of entries) {
+        if (!/^https?:\/\//.test(entry)) continue;
+        h.assert(!entry.includes('#'), `加密 DNS 仍带 #：${entry}`);
+        const m = /^https:\/\/dns\.google\/dns-query\?proxy=(.+)$/.exec(entry);
+        h.assert(m && groupNames.has(m[1]), `出口标签不是有效策略组：${entry}`);
+      }
+    }
+  });
+
   h.test(
     'proxy-server-nameserver-policy 被生成期删除（meow 会按 nameserver-policy 解析，DoH 解析不到即 Class A 致命）',
     () => {
