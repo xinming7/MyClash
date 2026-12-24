@@ -8,10 +8,10 @@
     "checkCommand": "node Tools/validate-configs.js"
   },
   "meow": {
-    "version": "0.33.1",
+    "version": "0.33.3",
     "repo": "meow-rs/meow-rs",
     "asset": "meow-v{version}-x86_64-unknown-linux-gnu.tar.gz",
-    "sha256": "4546c3459dd3fdde380b63b0d86720e1a871a57263769a55f449acad58300357",
+    "sha256": "bbe45f351c6bef15d1c6314c45f811fbeaeb0c78864e706072dac9bbf3e65351",
     "cacheKey": "meow-{version}-linux-amd64",
     "checkCommand": "node Tools/meow-verify.js"
   }
