@@ -129,7 +129,11 @@ jobs:
 
       - name: 更新版本清单
         if: steps.detect.outputs.updated == '1' && steps.detect.outputs.dry_run != '1'
+        env:
+          MIHOMO_NEW_VERSION: ${{ steps.detect.outputs.mihomo_version }}
+          MEOW_NEW_VERSION: ${{ steps.detect.outputs.meow_version }}
         run: |
+          set -euo pipefail
           node - <<'NODE'
           const fs = require('fs');
           const path = 'Tools/lib/kernel-versions.json';
@@ -147,6 +151,10 @@ jobs:
           fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
           NODE
           node Tools/check-kernel-versions.js
+          if git diff --quiet -- Tools/lib/kernel-versions.json; then
+            echo "::error::版本清单未发生变更（候选版本或 sha256 与当前一致），请检查上一步探测结果"
+            exit 1
+          fi
 
       - name: 创建 Draft PR
         if: steps.detect.outputs.updated == '1' && steps.detect.outputs.dry_run != '1'
