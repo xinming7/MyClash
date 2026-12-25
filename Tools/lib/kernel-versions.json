@@ -1,17 +1,17 @@
 {
   "mihomo": {
-    "version": "1.19.35",
+    "version": "1.19.36",
     "repo": "MetaCubeX/mihomo",
     "asset": "mihomo-linux-amd64-compatible-v{version}.gz",
-    "sha256": "798912cbd19709af3851cfa774870c60750f6475d78dbf3379b56c68cd81ed6f",
+    "sha256": "fd5dffb1d8b3a9428fc63b42dc31c7620165cb46a76e0fe313eb1d41ef4d0f69",
     "cacheKey": "mihomo-{version}-linux-amd64-compatible",
     "checkCommand": "node Tools/validate-configs.js"
   },
   "meow": {
-    "version": "0.33.1",
+    "version": "0.33.3",
     "repo": "meow-rs/meow-rs",
     "asset": "meow-v{version}-x86_64-unknown-linux-gnu.tar.gz",
-    "sha256": "4546c3459dd3fdde380b63b0d86720e1a871a57263769a55f449acad58300357",
+    "sha256": "bbe45f351c6bef15d1c6314c45f811fbeaeb0c78864e706072dac9bbf3e65351",
     "cacheKey": "meow-{version}-linux-amd64",
     "checkCommand": "node Tools/meow-verify.js"
   }
