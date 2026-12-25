@@ -123,6 +123,8 @@ jobs:
         run: |
           set -euo pipefail
           gunzip -f /tmp/mihomo-candidate.gz
+          # 上游 .gz 资产不带可执行位，gunzip 还原后必须自己补上，否则 -v 会 exit 126
+          chmod +x /tmp/mihomo-candidate
           /tmp/mihomo-candidate -v | head -1
           node Tools/validate-configs.js /tmp/mihomo-candidate
 
