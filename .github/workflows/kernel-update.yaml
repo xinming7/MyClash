@@ -89,11 +89,21 @@ jobs:
               meow) repo="$MEOW_REPO" ;;
               *) echo "未知内核：$id" >&2; exit 1 ;;
             esac
-            sha=$(curl -fsSL --retry 3 "https://github.com/$repo/releases/download/v${version}/${asset}.sha256" | awk '{print $1}')
-            if [[ -z "$sha" ]]; then
-              echo "::error::$id $version 缺少 .sha256 资产，暂不升级"
+
+            # 校验值有两个来源：release 里的 .sha256 资产（meow 有），以及 Release API 的
+            # asset digest（mihomo 只发布二进制，拼 .sha256 会 404）。两者都拿不到就不升级。
+            sha=$(curl -fsSL --retry 3 "https://github.com/$repo/releases/download/v${version}/${asset}.sha256" 2>/dev/null |
+              awk '{print $1}' || true)
+            if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+              sha=$(gh api "repos/$repo/releases/tags/v${version}" \
+                --jq ".assets[] | select(.name == \"${asset}\") | .digest // \"\"" 2>/dev/null |
+                sed 's/^sha256://' || true)
+            fi
+            if [[ ! "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::$id $version 取不到可信的 SHA256（.sha256 资产与 Release API digest 均不可用），暂不升级"
               exit 1
             fi
+
             curl -fsSL --retry 3 -o "$output" "https://github.com/$repo/releases/download/v${version}/${asset}"
             echo "$sha  $output" | sha256sum -c -
             echo "${sha}" > "${output}.sha256"
