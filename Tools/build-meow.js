@@ -70,7 +70,8 @@ const REQUIRED = [
   { id: 'prune-called', re: /pruneUnavailableGroups\(newConfig\);/ },
   { id: 'unsupported-type-filter', re: /meowUnsupportedProxyTypes\.has\(type\)/ },
   { id: 'foreign-dns-proxy-tag', re: /dns-query\?proxy=默认代理/ },
-  { id: 'ruleset-policy-doh-proxy-param', re: /\? `\$\{dns\}\?proxy=\$\{svc\.name\}`/ },
+  // 上游 2026-12-29（54caa60）把分流组循环变量 svc 改名为 group
+  { id: 'ruleset-policy-doh-proxy-param', re: /\? `\$\{dns\}\?proxy=\$\{(?:group|svc)\.name\}`/ },
   { id: 'trojan-ws-filter', re: /type === 'trojan' && String\(proxy\.network/ },
   { id: 'node-legacy-key-strip', re: /delete proxy\['alterId'\];/ },
   { id: 'group-tuning-strip', re: /delete group\['empty-fallback'\];/ },

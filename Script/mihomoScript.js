@@ -381,6 +381,12 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
+// VG 家宽节点正则（匹配国旗前缀可选：🇭🇰 🏠 HK-家宽-01 或 🏠 HK-家宽-01）
+const vgRegex = /^(?:[\u{1F1E6}-\u{1F1FF}]{2}\s)?🏠 [A-Z]{2}-家宽-\d{2}$/u;
+
+// 自动选择/负载均衡需要排除的节点关键词（VG 家宽格式由 vgRegex 独立判断）
+const autoExcludeRegex = /优选/;
+
 // 定义基础策略组配置
 const baseGroupConfigs = [
   {
@@ -1235,6 +1241,19 @@ function buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chain
  * @param {string[]} allProxyNames 全部订阅节点与自定义节点名称列表
  */
 function buildBaseGroups(allProxyNames) {
+  const vgFilterEnabled = ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽);
+  const filteredProxyNames = vgFilterEnabled
+    ? allProxyNames.filter(
+        (name) =>
+          !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&
+          !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),
+      )
+    : [...allProxyNames];
+
+  // 过滤后组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，
+  // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use
+  const baseProxies = filteredProxyNames.length === 0 ? [...allProxyNames] : filteredProxyNames;
+
   return baseGroupConfigs
     .filter((group) => ruleOptionsEnable[group.name])
     .map((group) => ({
@@ -1364,7 +1383,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     const functionalGroupProxyNames = group.reject
       ? ['REJECT', 'REJECT-DROP', 'PASS']
       : [
-          ...(svc.allowPass ? ['PASS'] : []),
+          ...(group.allowPass ? ['PASS'] : []),
           '默认代理',
           ...vgCfGroupNames,
           ...customNodeGroupNames,
@@ -1407,6 +1426,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     name: 'GLOBAL',
     proxies: [
       ...functionalGroups.map((group) => group.name),
+      ...vgCfGroupNames,
       ...customNodeGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
       directGroup.name,

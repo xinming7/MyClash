@@ -169,29 +169,60 @@ const MEOW_FEATURES = [
         marker: /const proxyIndex = raw\.indexOf\('\?proxy='\);/,
         op: 'replace',
         anchor: [
-          'function stripDnsSuffix(dns) {',
-          '  const str = String(dns);',
-          "  const hashIndex = str.indexOf('#');",
+          {
+            // 上游 2026-12-29（54caa60）把局部变量 str 改名为 value。
+            anchor: [
+              'function stripDnsSuffix(dns) {',
+              '  const value = String(dns);',
+              "  const hashIndex = value.indexOf('#');",
+            ],
+            text: [
+              'function stripDnsSuffix(dns) {',
+              '  const raw = String(dns);',
+              "  const proxyIndex = raw.indexOf('?proxy=');",
+              '  const value = proxyIndex === -1 ? raw : raw.slice(0, proxyIndex);',
+              "  const hashIndex = value.indexOf('#');",
+            ].join('\n'),
+          },
+          {
+            anchor: [
+              'function stripDnsSuffix(dns) {',
+              '  const str = String(dns);',
+              "  const hashIndex = str.indexOf('#');",
+            ],
+            text: [
+              'function stripDnsSuffix(dns) {',
+              '  const raw = String(dns);',
+              "  const proxyIndex = raw.indexOf('?proxy=');",
+              '  const str = proxyIndex === -1 ? raw : raw.slice(0, proxyIndex);',
+              "  const hashIndex = str.indexOf('#');",
+            ].join('\n'),
+          },
         ],
-        text: [
-          'function stripDnsSuffix(dns) {',
-          '  const raw = String(dns);',
-          "  const proxyIndex = raw.indexOf('?proxy=');",
-          '  const str = proxyIndex === -1 ? raw : raw.slice(0, proxyIndex);',
-          "  const hashIndex = str.indexOf('#');",
-        ].join('\n'),
       },
       {
         id: 'meow-ruleset-dns-policy-tag',
         why: '上游 b4311ed 新增分流组 nameserver-policy：DoH 拼 #组名 会被 meow 当 SNI，必须拼 ?proxy=组名',
-        marker: /\? `\$\{dns\}\?proxy=\$\{svc\.name\}`/,
+        marker: /\? `\$\{dns\}\?proxy=\$\{(group|svc)\.name\}`/,
         op: 'replace',
-        anchor: '    const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);',
-        text: [
-          '      const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
-          '        /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${svc.name}` : `${dns}#${svc.name}`,',
-          '      );',
-        ].join('\n'),
+        anchor: [
+          {
+            anchor: '      const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${group.name}`);',
+            text: [
+              '      const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
+              '        /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${group.name}` : `${dns}#${group.name}`,',
+              '      );',
+            ].join('\n'),
+          },
+          {
+            anchor: '    const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);',
+            text: [
+              '      const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
+              '        /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${svc.name}` : `${dns}#${svc.name}`,',
+              '      );',
+            ].join('\n'),
+          },
+        ],
       },
     ],
   },

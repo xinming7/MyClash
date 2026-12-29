@@ -259,7 +259,9 @@ const FEATURES = [
         why: 'VG 家宽按「🏠 XX-家宽-NN」固定格式识别，优选按关键词识别',
         marker: /const vgRegex = /,
         op: 'insertBefore',
-        anchor: '// 定义基础策略组',
+        // 上游 2026-12-29（54caa60）把「定义基础策略组」改成「定义基础策略组配置」，
+        // 并重命名 baseGroups → baseGroupConfigs；锚点跟着上游声明走。
+        anchor: ['// 定义基础策略组配置', 'const baseGroupConfigs = ['],
         text: [
           '// VG 家宽节点正则（匹配国旗前缀可选：🇭🇰 🏠 HK-家宽-01 或 🏠 HK-家宽-01）',
           'const vgRegex = /^(?:[\\u{1F1E6}-\\u{1F1FF}]{2}\\s)?🏠 [A-Z]{2}-家宽-\\d{2}$/u;',
@@ -280,10 +282,20 @@ const FEATURES = [
       {
         id: 'auto-select-first',
         why: '上游把自动选择排在末位，本 fork 全量版排首位便于默认命中（精简版保持上游顺序）',
-        marker: /proxies: \[urlTestName, \.\.\.proxies\]/,
+        // 上游 2026-12-29（54caa60）把函数参数 proxies 改名为 proxyNames，
+        // 于是产物从 `[urlTestName, ...proxies]` 变成 `[urlTestName, ...proxyNames]`。
+        marker: /proxies: \[urlTestName, \.\.\.proxyNames\]/,
         op: 'replace',
-        anchor: '        proxies: [urlTestName, ...proxies],',
-        text: '        proxies: [urlTestName, ...proxies], // 自动选择排在第一位',
+        anchor: [
+          {
+            anchor: '        proxies: [urlTestName, ...proxyNames],',
+            text: '        proxies: [urlTestName, ...proxyNames], // 自动选择排在第一位',
+          },
+          {
+            anchor: '        proxies: [urlTestName, ...proxies],',
+            text: '        proxies: [urlTestName, ...proxies], // 自动选择排在第一位',
+          },
+        ],
       },
     ],
   },
@@ -314,6 +326,15 @@ const FEATURES = [
             anchor: [
               '    const matchedNodeGroups = getMatchedNodeGroups(proxy.name);',
               '    const isRegionProxy = matchedNodeGroups.some(',
+            ],
+          },
+          {
+            // 上游 2026-12-29（54caa60）把 `matchedNodeGroups.some(...)` 收成单行；
+            // 单行锚 `const matchedNodeGroups = ...` 会同时命中过滤链与节点组构造两处，
+            // 因此必须带上这行做消歧。
+            anchor: [
+              '    const matchedNodeGroups = getMatchedNodeGroups(proxy.name);',
+              "    const isRegionProxy = matchedNodeGroups.some((group) => group.type === 'region' && isNodeGroupEnabled(group));",
             ],
           },
         ],
@@ -597,7 +618,7 @@ const FEATURES = [
         // 这里把「按子开关过滤节点 + 空组兜底」搬到新的装配函数里。
         anchor: [
           'function buildBaseGroups(allProxyNames) {',
-          '  return baseGroups',
+          '  return baseGroupConfigs',
           '    .filter((group) => ruleOptionsEnable[group.name])',
           '    .map((group) => ({',
           '      ...group.baseOption,',
@@ -622,7 +643,7 @@ const FEATURES = [
           '  // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use',
           '  const baseProxies = filteredProxyNames.length === 0 ? [...allProxyNames] : filteredProxyNames;',
           '',
-          '  return baseGroups',
+          '  return baseGroupConfigs',
           '    .filter((group) => ruleOptionsEnable[group.name])',
           '    .map((group) => ({',
           '      ...group.baseOption,',
@@ -642,29 +663,29 @@ const FEATURES = [
         // allProxiesNames / customGroupNames / groupNamesOfSelect 换成 allProxyNames /
         // customNodeGroupNames / selectNodeGroupNames；includeAll 分支不复存在。
         anchor: [
-          '    const functionalGroupProxies = svc.reject',
+          '    const functionalGroupProxyNames = group.reject',
           "      ? ['REJECT', 'REJECT-DROP', 'PASS']",
           '      : [',
           "          '默认代理',",
           '          ...customNodeGroupNames,',
           '          ...baseGroupNames,',
           '          ...selectNodeGroupNames,',
-          '          ...(addAllNodesToServiceGroupsEnabled ? allProxyNames : []),',
-          "          ...(svc.direct ? ['直连'] : []),",
+          '          ...(addAllNodesToFunctionalGroupsEnabled ? allProxyNames : []),',
+          "          ...(group.direct ? ['直连'] : []),",
           '        ];',
         ],
         text: [
-          '    const functionalGroupProxies = svc.reject',
+          '    const functionalGroupProxyNames = group.reject',
           "      ? ['REJECT', 'REJECT-DROP', 'PASS']",
           '      : [',
-          "          ...(svc.allowPass ? ['PASS'] : []),",
+          "          ...(group.allowPass ? ['PASS'] : []),",
           "          '默认代理',",
           '          ...vgCfGroupNames,',
           '          ...customNodeGroupNames,',
           '          ...baseGroupNames,',
           '          ...selectNodeGroupNames,',
-          '          ...(addAllNodesToServiceGroupsEnabled ? allProxyNames : []),',
-          "          ...(svc.direct ? ['直连'] : []),",
+          '          ...(addAllNodesToFunctionalGroupsEnabled ? allProxyNames : []),',
+          "          ...(group.direct ? ['直连'] : []),",
           '        ];',
         ].join('\n'),
       },
@@ -745,10 +766,13 @@ const FEATURES = [
         only: 'full',
         // 必须带上 `...functionalGroups.map(...)` 这一行：分流组里的 `...vgCfGroupNames,` 后面
         // 也紧跟 `...customGroupNames,`，只写后两行会把分流组误判成 GLOBAL。
-        marker: /\.\.\.functionalGroups\.map\(\(g\) => g\.name\),\n\s*\.\.\.vgCfGroupNames,/,
+        // 上游 2026-12-29（54caa60）把回调参数 g 改名为 group。
+        marker: /\.\.\.functionalGroups\.map\(\(group\) => group\.name\),\n\s*\.\.\.vgCfGroupNames,/,
         op: 'insertAfter',
-        anchor: '      ...functionalGroups.map((g) => g.name),',
-        text: '      ...vgCfGroupNames,',
+        anchor: [
+          { anchor: '      ...functionalGroups.map((group) => group.name),', text: '      ...vgCfGroupNames,' },
+          { anchor: '      ...functionalGroups.map((g) => g.name),', text: '      ...vgCfGroupNames,' },
+        ],
       },
       {
         id: 'vg-destructure',
