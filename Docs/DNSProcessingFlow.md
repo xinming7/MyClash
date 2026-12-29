@@ -56,14 +56,14 @@ flowchart TD
     R0 -->|否| R2["逐个节点域名<br/>已被策略覆盖的跳过<br/>其余写入 privateDNS"]
     R1 --> S{"策略条目数 = 节点域名数<br/>且键全是节点域名？"}
     R2 --> S
-    S -->|是| S1["simplifyDomainPolicy<br/>同后缀 ≥2 条且 DNS 相同<br/>→ 合成 .suffix"]
+    S -->|是| S1["simplifyDomainPolicy<br/>按标签树合并：同后缀 ≥2 个子域且 DNS 相同<br/>→ 合成 .suffix"]
     S -->|否| S2["不压缩，原样输出"]
     S1 --> T["fake-ip-filter<br/>固定 rule-set + 订阅里<br/>命中节点域名的条目"]
     S2 --> T
     T --> U["输出 dns / hosts / proxies<br/>policy 为空就不输出字段"]
 ```
 
-看图时容易弄混的三点：
+看图时容易弄混的四点：
 
 1. 改写判定（①②③）看的是「改写前」的节点域名；后面 policy、fake-ip-filter 的匹配看的是「改写后」的节点域名。
 2. policy 条目里只要有一条 DNS 指向本地监听，整条丢弃——新配置里没有那个监听了。
