@@ -45,7 +45,7 @@ const ruleOptionsEnable = {
   分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
   过滤高倍率节点: false, // 是否过滤高倍率节点
-  过滤非地区节点: true, // 是否过滤非地区节点
+  过滤非地区节点: true, // 是否过滤非地区的信息节点（命中排除正则的节点）
   屏蔽代理QUIC流量: true, // 是否屏蔽非国内目标的 QUIC 流量（本 fork 默认开启）
   代理IPV4优先: false, // 是否将订阅节点统一为 IPv4 优先（与“代理IPV6优先”同时开启时不生效）
   代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）
@@ -2243,28 +2243,37 @@ function main(config) {
     directGroup,
     ...generatedNodeGroups,
   ];
+  validateUniqueNames(proxies, proxyGroups);
+
+  newConfig['proxies'] = proxies;
+  newConfig['proxy-groups'] = proxyGroups;
   newConfig['rule-providers'] = {
     ...finalRuleProviders,
     // 自定义规则集（ruleset-builder 产物，独立维护，始终生效）
+    // 尾部 ?path= 不参与下载，仅让 url 与 path-in-bundle 对齐（上游测试要求两者一致）
     custom_proxy: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_proxy.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_proxy.mrs?path=/geosite/custom_proxy.mrs',
       path: './ruleset/custom_proxy.mrs',
+      'path-in-bundle': 'geo/geosite/custom_proxy.mrs',
     },
     custom_direct: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_direct.mrs?path=/geosite/custom_direct.mrs',
       path: './ruleset/custom_direct.mrs',
+      'path-in-bundle': 'geo/geosite/custom_direct.mrs',
     },
     custom_fakeip_filter: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_fakeip_filter.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_fakeip_filter.mrs?path=/geosite/custom_fakeip_filter.mrs',
       path: './ruleset/custom_fakeip_filter.mrs',
+      'path-in-bundle': 'geo/geosite/custom_fakeip_filter.mrs',
     },
     custom_direct_ip: {
       ...ipCidrRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct_ip.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_direct_ip.mrs?path=/geoip/custom_direct_ip.mrs',
       path: './ruleset/custom_direct_ip.mrs',
+      'path-in-bundle': 'geo/geoip/custom_direct_ip.mrs',
     },
   };
 

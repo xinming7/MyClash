@@ -54,7 +54,9 @@ function runForkTests(h, api, ctx = {}) {
 
   h.section('fork 校验 · 节点名零宽字符');
 
-  const matched = (name) => api.getMatchedNodeGroups(name).map((r) => r.name);
+  // 上游 2026-12-29（5c7be15）把零宽字符剥离移到了调用方：getMatchedNodeGroups 现在只接受
+  // 已剥离的名称（节点过滤链在进入前先跑 toMatchableName）。测试按新契约先剥离再匹配。
+  const matched = (name) => api.getMatchedNodeGroups(api.toMatchableName(name)).map((r) => r.name);
 
   h.section('fork 校验 · 默认开关');
 
@@ -67,7 +69,8 @@ function runForkTests(h, api, ctx = {}) {
       h.assert(api.ruleOptionsEnable.CF前置 === true, 'CF前置 应默认开启');
       h.assert(api.ruleOptionsEnable.VG家宽 === false, 'VG家宽 应默认关闭');
       h.assert(api.ruleOptionsEnable.指定设备出口 === true, '指定设备出口 应默认开启');
-      h.assert(api.ruleOptionsEnable.指定设备IP === '192.168.31.113', '指定设备 IP 应为 192.168.31.113');
+      // 设备 IP 是字符串常量，不能放进 ruleOptionsEnable：上游测试要求该对象的值全是布尔开关。
+      h.assert(!('指定设备IP' in api.ruleOptionsEnable), '指定设备IP 不应作为布尔开关混进 ruleOptionsEnable');
     }
   });
 
@@ -345,7 +348,7 @@ function runForkTests(h, api, ctx = {}) {
     });
   });
 
-  h.test('关闭：不清洗指向「链式中转」的悬空引用（上游行为，属已知限制）', () => {
+  h.test('关闭：清空所有 dialer-proxy 引用（上游 2026-12-29 起的行为）', () => {
     withOptions(api, { 链式代理: false }, () => {
       const r = api.buildCustomGroup(
         [],
@@ -354,15 +357,16 @@ function runForkTests(h, api, ctx = {}) {
           { ...mkCustomProxy('自建-二级'), 'dialer-proxy': '自建-落地' },
         ],
       );
-      // 关闭时「链式中转」组不存在，这条引用是悬空的；上游不做清理，mihomo 加载会报
-      // `dialer-proxy not found`。锁住上游行为：一旦上游补上清理逻辑，本用例会红，
-      // 届时应改回「应被清除」并删掉 AGENTS.md 里的风险提示。
-      h.assertEqual(r.customProxies[0]['dialer-proxy'], '链式中转', '上游不清洗悬空引用');
-      h.assertEqual(r.customProxies[1]['dialer-proxy'], '自建-落地', '指向自建节点的引用原样保留');
+      // 上游 2026-12-29（5c7be15）改变了语义：关闭链式代理时不再保留手写的 dialer-proxy，
+      // 而是整条删掉（`else if ('dialer-proxy' in customProxy) delete ...`）。
+      // 好处是不会再出现指向不存在的「链式中转」的悬空引用；代价是用户手写的多级链路
+      // 在关闭开关时也会被一并清空。这里锁住新语义，上游再改动时用例会立刻变红。
+      h.assert(!('dialer-proxy' in r.customProxies[0]), '关闭时指向链式中转的引用应被清除');
+      h.assert(!('dialer-proxy' in r.customProxies[1]), '关闭时指向自建节点的引用同样被清除');
     });
   });
 
-  h.test('关闭链式代理（端到端）：手写 dialer-proxy 原样保留，不生成链式中转', () => {
+  h.test('关闭链式代理（端到端）：手写 dialer-proxy 被清除，不生成链式中转', () => {
     const danglingInjection = `const customProxyConfigs = [
       { name: '自建-手写中转', type: 'ss', server: 'c1.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '链式中转' },
       { name: '自建-二级链路', type: 'ss', server: 'c2.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x', 'dialer-proxy': '自建-落地' },
@@ -375,20 +379,12 @@ function runForkTests(h, api, ctx = {}) {
 
     h.assert(!groupByName(out['proxy-groups'], '链式中转'), '前置：关闭时不应生成链式中转组');
 
-    // 上游不清理：手写的「链式中转」引用会保留，此时组不存在 → mihomo 加载会报
-    // `dialer-proxy not found`。这是跟随上游后接受的已知限制（见 AGENTS.md），
-    // 用例锁住它，避免上游哪天补了清理逻辑而这里无人察觉。
-    h.assertEqual(
-      out.proxies.find((x) => x.name.includes('手写中转'))['dialer-proxy'],
-      '链式中转',
-      '上游不清洗指向链式中转的引用',
-    );
-    // 指向其他自建节点的合法链式配置原样保留
-    h.assertEqual(
-      out.proxies.find((x) => x.name.includes('二级链路'))['dialer-proxy'],
-      '自建-落地',
-      '指向自建节点的 dialer-proxy 应保留',
-    );
+    // 上游 2026-12-29（5c7be15）起关闭链式代理会清空所有手写 dialer-proxy：
+    // 既消除了指向不存在的「链式中转」的悬空引用，也会连带清掉用户自建的合法多级链路。
+    const manual = out.proxies.find((x) => x.name.includes('手写中转'));
+    const second = out.proxies.find((x) => x.name.includes('二级链路'));
+    h.assert(!('dialer-proxy' in manual), '关闭时指向链式中转的引用应被清除');
+    h.assert(!('dialer-proxy' in second), '关闭时指向自建节点的引用同样被清除');
   });
 
   h.test('启用链式代理（端到端）：用户手写的多级链路会被覆盖为链式中转', () => {

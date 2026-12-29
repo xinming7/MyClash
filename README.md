@@ -4,9 +4,7 @@
 
 > [!IMPORTANT]
 >
-> - ⚠️ 使用脚本或配置时，请关闭代理软件的 DNS 覆写功能，以确保功能正常
-> - 脚本仅用于覆写机场提供的配置文件，请勿用于覆写自行编写的配置
-> - 在 Windows 上如需解决 DNS 泄露，需关闭系统“智能多宿主名称解析”，或在代理软件中开启 [严格路由](https://wiki.metacubex.one/config/inbound/tun/#strict-route)
+> ⚠️ 使用脚本或配置时，请关闭代理软件的 DNS 覆写功能，以确保功能正常
 
 ## 特色功能
 
@@ -33,7 +31,7 @@
 - **精简策略组（全量版默认关闭）**：全量版默认关闭 `Meta`、`Line`、`Crypto`、`Reddit`、`PikPak`、`Patreon`、`EHentai` 七个服务分流组（减少无用策略组，相关节点回落到「漏网之鱼」）；`VG` 家宽策略组也默认关闭。上游已移除 `负载均衡` 策略组。需要时可在 Bettbox 里重新打开对应服务开关（或改脚本 `ruleOptionsEnable`）。精简版脚本没有这些开关，行为不受影响。
 - **同步上游 DNS 调整**：`fake-ip-filter` 里的 `rule-set:geolocation-cn` 换成 `rule-set:cn`（上游 2026-11-05），本 fork 的自定义过滤集 `custom_fakeip_filter` 仍注册在该数组尾部
 - **修复极简国内外分流模式崩溃**：修复开启「极简国内外分流模式」（上游 2026-11-06 前叫「极简模式」）时的 `TypeError: vgCfGroups is not iterable`
-- **链式代理完全跟随上游**：上游曾于 `cf3d3f6a` 移除、又于 `e0eb0da` 恢复；本 fork 不再维护自有实现，开关、`dialer-proxy` 处理、以及「链式中转」/「链式落地」两个策略组一律用上游代码（2026-11-03 已移除此前的本地语义改动）。**注意上游的两个既有行为**：①开关开启时会把自定义节点已写的 `dialer-proxy` 直接覆盖为「链式中转」，手写的多级链路不保留；②开关关闭后不会清理指向「链式中转」的引用，若自定义节点里手写过该值，mihomo 加载会报 `dialer-proxy not found`
+- **链式代理完全跟随上游**：上游曾于 `cf3d3f6a` 移除、又于 `e0eb0da` 恢复；本 fork 不再维护自有实现，开关、`dialer-proxy` 处理、以及「链式中转」/「链式落地」两个策略组一律用上游代码（2026-11-03 已移除此前的本地语义改动）。**注意上游的两个既有行为**：①开关开启时会把自定义节点已写的 `dialer-proxy` 直接覆盖为「链式中转」，手写的多级链路不保留；②开关关闭后会清空自定义节点上的 `dialer-proxy`（上游 2026-12-29 `5c7be15` 起），不再留下悬空引用，但手写的多级链路也会一并被清掉
 - **分发与开发分离**：客户端导入的 raw 链接指向 `stable` 分支，`main` 是开发分支。自动同步、日常提交都只动 `main`；只有打了 `vX.Y.Z` tag，`release` workflow 才会把 `stable` 快进到该 tag 指向的提交——一次误提交不会再直接推给所有客户端
 - **指定设备出口（仅全量版）**：新增开关 `指定设备出口`（默认 `true`）与设备 IP `指定设备IP`（默认 `192.168.31.113`，需在路由器 DHCP 中固定）；开启后生成 `指定设备出口` 策略组，候选出口以 `PASS` 开头，随后复用应用分流组逻辑（默认代理、CF/VG 组、启用的基础组与地区组、自定义节点组；只有开启 `分流组添加所有节点` 才加入全部节点，并保留 `直连`）；选择 `PASS` 表示跳过当前来源 IP 规则，继续按后续规则正常分流，并为该来源 IP 生成 `SRC-IP-CIDR` 规则；RFC1918 内网地址仍直连，策略组位于 `⚡ CF前置` 组之前，并会出现在 Bettbox 策略组开关列表中。极简国内外分流模式或关闭该开关时，策略组和规则都不生成（全量版）
 - **CF / VG 家宽拆分**：`VG` 是总开关，`CF前置` 控制 `⚡ CF前置`，`VG家宽` 控制 `VG家宽` / `🏠 家宽自动` 且**依赖 `CF前置` 开启**（`CF前置: false` 时 `VG家宽` 会被强制关闭）；默认 `VG: true`、`CF前置: true`、`VG家宽: false`，即保留 `⚡ CF前置`，不生成 `VG家宽` / `🏠 家宽自动`。关闭对应子开关后节点会正常回落到上游「家宽节点」与地区组，不会消失（全量版）
@@ -60,9 +58,9 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLit
 - **全量版**：包含完整的分流策略组，适合需要精细分流的用户
 - **精简版**：仅保留常用分流策略组，配置更加简洁
 
-### 覆写脚本
+---
 
-按内核与版本选择复制对应的脚本链接导入到客户端即可，导入步骤见下方「脚本导入教程」
+## 内核适配
 
 | 内核    | 适用客户端                             | 对应文件                                                                                     |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -110,11 +108,15 @@ Honk（dae 系内核）**同样不执行 JS 覆写脚本**，配置格式是 `.d
 
 - **全量版**
 
+[mihomoScript.js](/Script/mihomoScript.js)，复制下面这个链接使用👇👇👇
+
 ```text
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScript.js
 ```
 
 - **精简版**
+
+[mihomoScriptLite.js](/Script/mihomoScriptLite.js)，复制下面这个链接使用👇👇👇
 
 ```text
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLite.js
@@ -124,24 +126,9 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLit
 | ------------------------- |
 | ![img](Image/import.webp) |
 
-#### DNS 处理（脚本核心特色功能）
+---
 
-越来越多的机场开始使用私有 DNS 解析节点域名，普通公共 DNS 无法正确解析，更有甚者通过 hosts 映射节点域名，再通过本地监听回环到 DNS 解析，普通覆写手段根本无法处理，本项目脚本针对以上情况做了完善的处理，避免覆写后节点无法解析或被解析到垃圾线路（也就是常说的内鬼组），如果遇到解析问题请反馈。完整流程（私有 DNS 提取、hosts 改写判定、策略补齐与压缩）见 **[DNS 与 hosts 处理流程](/Docs/DNSProcessingFlow.md)**
-
-#### 脚本可配置功能
-
-使用 **[Bettbox](https://github.com/appshubcc/Bettbox)** 时，可以直接通过图形界面管理这些选项
-
-| 分类     | 功能                                                                                                                                                                                                            |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 策略组   | 内置多个分流策略组，每个都可单独开关；节点策略组（地区、低倍率、高倍率、家宽）均可单独开关，关闭地区组后其节点归入其他节点，另可选择地区智能选择（Concord 版）/地区自动选择（mihomo 版）及手动选择 |
-| 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                                                                     |
-| 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                                                          |
-| 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                                                          |
-| 高级     | 支持自定义节点与链式代理                                                                                                                                                                                        |
-| 兼容     | 自动处理节点 hosts 映射及机场私有 DNS                                                                                                                                                                           |
-
-### 配置文件
+## 配置文件
 
 配置文件与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
 
@@ -151,11 +138,13 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLit
 - 无法根据节点动态生成地区策略组，未匹配到节点的地区会回退到 `REJECT`
 - 使用私有 DNS 或 hosts 节点域名映射的机场，需要手动写入配置
 
-导入后需在 `proxy-providers` 中把 `provider1` 的 `url` 换成你的订阅链接（订阅需要解密时再填 `age-secret-key`）
+### 使用方法（配置）
 
-#### mihomo 配置
+选择对应版本，将链接或完整代码导入 mihomo 客户端即可
 
 - **全量版**
+
+[mihomoConfig.yaml](/Config/mihomoConfig.yaml)，复制下面这个链接使用👇👇👇
 
 ```text
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfig.yaml
@@ -163,22 +152,10 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfig.ya
 
 - **精简版**
 
+[mihomoConfigLite.yaml](/Config/mihomoConfigLite.yaml)，复制下面这个链接使用👇👇👇
+
 ```text
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfigLite.yaml
-```
-
-#### FlClash (concord) 配置
-
-- **全量版**
-
-```text
-https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfig.yaml
-```
-
-- **精简版**
-
-```text
-https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfigLite.yaml
 ```
 
 ---
@@ -216,7 +193,7 @@ node Tools/audit-anchors.js
 
 仓库已配置 `.github/workflows/upstream-sync.yaml`：每天北京时间 04:00 检查上游，也可在 Actions 页手动触发（支持 `ref` 与 `dry_run`）。
 
-因为 `replay` 能证明两个脚本等于「上游原版 + 特性清单」，脚本被当作**派生产物**而非合并对象：遇到冲突时不做人工式合并，而是取上游侧后重新注入，正确性由 `replay` 逐字节保证。流程全程在临时分支，八项校验（verify / 幂等 / replay / Meow-RS 生成、方言与真启动 / 测试（上游 + fork 两套）/ mihomo -t / 文档行号 / 仓库事实一致性）未全部通过不会推送 `main`；失败会开 issue 附排查顺序与回滚命令，`main` 保持原样。
+因为 `replay` 能证明两个脚本等于「上游原版 + 特性清单」，脚本被当作**派生产物**而非合并对象：遇到冲突时不做人工式合并，而是取上游侧后重新注入，正确性由 `replay` 逐字节保证；`README.md` 视为 fork 所有，冲突时整体保留 fork 版本（上游文案更新需人工移植）。流程全程在临时分支，八项校验（verify / 幂等 / replay / Meow-RS 生成、方言与真启动 / 测试（上游 + fork 两套）/ mihomo -t / 文档行号 / 仓库事实一致性）未全部通过不会推送 `main`；失败会开 issue 附排查顺序与回滚命令，`main` 保持原样。
 
 > 分发走 `@stable`，同步 workflow 只推 `main`，所以自动同步不会直接影响客户端；但打 tag 发布时 `stable` 会快进到 tag 指向的提交，校验顺序仍不可省。首次真推已于 2026-11-01 演练通过（零变更、238 项测试与 mihomo `-t` 四份配置全绿）；`dry_run` 留给「先看差异再决定推不推」的场景。2026-11-03 起内核校验扩到八份（新增「极简国内外分流模式 + VG」「VG + 链式代理 + 自定义节点」「全量版关闭 VG」「精简版 + 链式代理」），2026-12-07 起随 CF/VG 子开关矩阵（含「CF前置 关闭」回落路径）增至十份；2026-12-04 起同步流程还会真启动 Meow-RS 内核，并检查仓库文档/依赖/CI 的事实一致性。
 

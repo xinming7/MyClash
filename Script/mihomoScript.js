@@ -64,7 +64,7 @@ const ruleOptionsEnable = {
   分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
   过滤高倍率节点: false, // 是否过滤高倍率节点
-  过滤非地区节点: true, // 是否过滤非地区节点
+  过滤非地区节点: true, // 是否过滤非地区的信息节点（命中排除正则的节点）
   屏蔽代理QUIC流量: true, // 是否屏蔽非国内目标的 QUIC 流量（本 fork 默认开启）
   代理IPV4优先: false, // 是否将订阅节点统一为 IPv4 优先（与“代理IPV6优先”同时开启时不生效）
   代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）
@@ -76,9 +76,12 @@ const ruleOptionsEnable = {
   链式代理: false, // 是否启用链式代理（自定义节点作为落地节点，经“链式中转”策略组中转）
 
   // 以下为指定设备出口配置
-  指定设备IP: '192.168.31.113', // 指定设备的静态 LAN IP（需在路由器 DHCP 中固定）
   指定设备出口: true, // 是否为指定设备生成专用出口策略组和来源 IP 规则
 };
+
+// 指定设备出口的设备 IP（需在路由器 DHCP 中固定）
+// 不放进 ruleOptionsEnable：Bettbox 契约要求该对象的值全部是布尔开关
+const 指定设备IP = '192.168.31.113';
 
 // 定义前置规则
 const prefixRules = [
@@ -821,7 +824,6 @@ const functionalGroupConfigs = [
     allowPass: true,
     icon: `${iconBaseUrl}Proxy.svg`,
   },
-  ...regionServiceConfigs,
 ];
 
 // 定义 Bettbox 图形化界面策略组配置（基础策略组 + 分流策略组 + 节点策略组）
@@ -1241,13 +1243,26 @@ function buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chain
  * @param {string[]} allProxyNames 全部订阅节点与自定义节点名称列表
  */
 function buildBaseGroups(allProxyNames) {
+  const vgFilterEnabled = ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽);
+  const filteredProxyNames = vgFilterEnabled
+    ? allProxyNames.filter(
+        (name) =>
+          !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&
+          !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),
+      )
+    : [...allProxyNames];
+
+  // 过滤后组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，
+  // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use
+  const baseProxies = filteredProxyNames.length === 0 ? [...allProxyNames] : filteredProxyNames;
+
   return baseGroups
     .filter((group) => ruleOptionsEnable[group.name])
     .map((group) => ({
       ...group.baseOption,
       name: group.name,
       ...(group.icon && { icon: group.icon }),
-      proxies: [...allProxyNames],
+      proxies: baseProxies,
     }));
 }
 
@@ -1280,6 +1295,19 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   if (minimalModeEnabled) {
     return buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chainGroup);
   }
+
+  const selectNodeGroupNames = generatedNodeGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏节点手动选择组;
+  const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
+
+  const functionalGroups = [];
+  const functionalRules = [];
+  const functionalIpRules = [];
+  const priorityRules = [];
+  const finalRuleProviders = { ...baseRuleProviders };
+  const ruleSetDnsPolicy = {};
+  const foreignDnsWithoutSuffix = normalizeDnsList(foreignDns);
 
   // --- VG / CF 前置策略组 ---
   const vgCfGroups = [];
@@ -1344,31 +1372,26 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
 
-    const candidateProxies = svc.includeAll
-      ? ruleOptionsEnable.VG && (ruleOptionsEnable.CF前置 || ruleOptionsEnable.VG家宽)
-        ? allProxyNames.filter(
-            (name) =>
-              !(ruleOptionsEnable.CF前置 && autoExcludeRegex.test(name)) &&
-              !(ruleOptionsEnable.VG家宽 && vgRegex.test(name)),
-          )
-        : [...allProxyNames]
-      : svc.reject
-        ? ['REJECT', 'REJECT-DROP', 'PASS']
-        : [
-            ...(svc.allowPass ? ['PASS'] : []),
-            '默认代理',
-            ...vgCfGroupNames,
-            ...customNodeGroupNames,
-            ...baseGroupNames,
-            ...selectNodeGroupNames,
-            ...(addAllNodesToServiceGroupsEnabled ? allProxyNames : []),
-            ...(svc.direct ? ['直连'] : []),
-          ];
+    if (!svc.reject && !svc.direct && svc.providers) {
+      // 已启用分流组的域名规则集写入 nameserver-policy，DNS 后缀指向该分流组
+      const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);
+      for (const [providerName, provider] of Object.entries(svc.providers)) {
+        if (provider.behavior === 'domain') ruleSetDnsPolicy[`rule-set:${providerName}`] = groupDns;
+      }
+    }
 
-    // includeAll 组不能为空：VG/CF 过滤后若订阅全是相关节点，组会变成空数组，
-    // 而 mihomo 校验阶段要求 select/url-test/load-balance 组必须有 proxies 或 use
-    const functionalGroupProxies =
-      svc.includeAll && candidateProxies.length === 0 ? [...allProxyNames] : candidateProxies;
+    const functionalGroupProxies = svc.reject
+      ? ['REJECT', 'REJECT-DROP', 'PASS']
+      : [
+          ...(svc.allowPass ? ['PASS'] : []),
+          '默认代理',
+          ...vgCfGroupNames,
+          ...customNodeGroupNames,
+          ...baseGroupNames,
+          ...selectNodeGroupNames,
+          ...(addAllNodesToServiceGroupsEnabled ? allProxyNames : []),
+          ...(svc.direct ? ['直连'] : []),
+        ];
 
     const selected = functionalGroupProxies.includes(svc.defaultSelected) ? svc.defaultSelected : undefined;
 
@@ -2610,7 +2633,7 @@ function main(config) {
           'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
           'IP-CIDR,172.16.0.0/12,DIRECT,no-resolve',
           'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve',
-          `SRC-IP-CIDR,${ruleOptionsEnable.指定设备IP}/32,指定设备出口`,
+          `SRC-IP-CIDR,${指定设备IP}/32,指定设备出口`,
         ]
       : []),
     ...prefixRules,
@@ -2674,28 +2697,37 @@ function main(config) {
     ...vgCfGroups,
     ...generatedNodeGroups,
   ];
+  validateUniqueNames(proxies, proxyGroups);
+
+  newConfig['proxies'] = proxies;
+  newConfig['proxy-groups'] = proxyGroups;
   newConfig['rule-providers'] = {
     ...finalRuleProviders,
     // 自定义规则集（ruleset-builder 产物，独立维护，始终生效）
+    // 尾部 ?path= 不参与下载，仅让 url 与 path-in-bundle 对齐（上游测试要求两者一致）
     custom_proxy: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_proxy.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_proxy.mrs?path=/geosite/custom_proxy.mrs',
       path: './ruleset/custom_proxy.mrs',
+      'path-in-bundle': 'geo/geosite/custom_proxy.mrs',
     },
     custom_direct: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_direct.mrs?path=/geosite/custom_direct.mrs',
       path: './ruleset/custom_direct.mrs',
+      'path-in-bundle': 'geo/geosite/custom_direct.mrs',
     },
     custom_fakeip_filter: {
       ...domainRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_fakeip_filter.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_fakeip_filter.mrs?path=/geosite/custom_fakeip_filter.mrs',
       path: './ruleset/custom_fakeip_filter.mrs',
+      'path-in-bundle': 'geo/geosite/custom_fakeip_filter.mrs',
     },
     custom_direct_ip: {
       ...ipCidrRuleProviderBase,
-      url: 'https://v6.gh-proxy.org/https://github.com/xinming7/ruleset-builder/raw/refs/heads/rules/mihomo/custom_direct_ip.mrs',
+      url: 'https://v6.gh-proxy.org/https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_direct_ip.mrs?path=/geoip/custom_direct_ip.mrs',
       path: './ruleset/custom_direct_ip.mrs',
+      'path-in-bundle': 'geo/geoip/custom_direct_ip.mrs',
     },
   };
 

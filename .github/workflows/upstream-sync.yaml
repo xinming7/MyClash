@@ -117,14 +117,23 @@ jobs:
             git diff --name-only --diff-filter=U | sed 's/^/  /'
           fi
 
-      - name: L1 重建 · 冲突落在注入目标内则取上游侧后重新注入
+      - name: L1 重建 · 冲突落在注入目标或 README 内则自动重建
         if: steps.merge.outputs.result == 'conflict'
         run: |
           CONFLICTS=$(git diff --name-only --diff-filter=U)
-          # 只允许在四个注入目标（两个脚本 + 两个静态配置）上自动重建；其余文件的冲突一律人工处理
+          # 只允许两类自动处理：
+          #  1) 四个派生目标（两个脚本 + 两个静态配置）：整体回到上游原版后由清单重新注入；
+          #  2) README.md：fork 的面向用户说明与上游文档长期分叉，几乎每次同步都会撞上。
+          #     处理方式是合并后**整体恢复为合并前的 fork 版本**，绝不保留「两套标题并存」的
+          #     半合并结构（-X ours 只解冲突块、非冲突块仍会合入上游，2026-12-27 就是这样把
+          #     README 拼成 `## 版本选择` 后紧跟 `## 覆写脚本` 的错乱结构）。
+          #     代价：上游对 README 的文案更新不会自动进入，需要时人工移植。
+          # 其余文件的冲突一律人工处理——自动取舍会掩盖真实的语义冲突。
+          NEED_OURS=0
           for f in $CONFLICTS; do
             case "$f" in
               Script/mihomoScript.js | Script/mihomoScriptLite.js | Config/mihomoConfig.yaml | Config/mihomoConfigLite.yaml) ;;
+              README.md) NEED_OURS=1 ;;
               *)
                 echo "::error file=$f::冲突包含非注入目标文件，需人工处理"
                 git merge --abort
@@ -139,7 +148,8 @@ jobs:
             exit 1
           fi
 
-          echo "冲突全部位于注入目标，改用「上游侧 + 重新注入」重建"
+          echo "冲突全部位于派生目标或 README，改用「上游侧 + 重新注入」重建"
+          PRE_MERGE=$(git rev-parse HEAD)
           git merge --abort
           git merge "$UPSTREAM_REF" -X theirs --no-edit
           # -X theirs 只解冲突块，不会删掉本地在非冲突区新增的旧补丁产物；
@@ -149,6 +159,12 @@ jobs:
             Script/mihomoScriptLite.js \
             Config/mihomoConfig.yaml \
             Config/mihomoConfigLite.yaml
+          # README 是 fork 所有的门面文档：整体回退到合并前版本，避免半合并结构。
+          if [ "$NEED_OURS" = "1" ]; then
+            echo "::notice::README.md 已整体恢复为合并前的 fork 版本；上游对 README 的文案更新不会自动合入，如需同步请人工移植"
+            echo "readme_conflict=1" >> "$GITHUB_ENV"
+            git checkout "$PRE_MERGE" -- README.md
+          fi
           node Tools/sync-upstream.js apply
 
       - name: 注入特性（直合路径）

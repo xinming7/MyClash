@@ -188,9 +188,9 @@ const MEOW_FEATURES = [
         op: 'replace',
         anchor: '    const groupDns = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);',
         text: [
-          '    const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
-          '      /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${svc.name}` : `${dns}#${svc.name}`,',
-          '    );',
+          '      const groupDns = foreignDnsWithoutSuffix.map((dns) =>',
+          '        /^https?:\\/\\//.test(dns) ? `${dns}?proxy=${svc.name}` : `${dns}#${svc.name}`,',
+          '      );',
         ].join('\n'),
       },
     ],
@@ -312,9 +312,10 @@ const MEOW_FEATURES = [
         why: '在脚本侧提前剔除，避免内核逐个丢节点刷日志、并让「组会不会变空」变得可预判',
         marker: /const meowUnsupportedProxyTypes = new Set\(\[/,
         op: 'insertBefore',
+        // 上游 2026-12-29（5c7be15）重写了这段 JSDoc，锚点跟着上游新措辞走。
         anchor: [
           '/**',
-          ' * 过滤并标准化节点：剔除内置/信息节点、按配置过滤、去重、修复 dialer-proxy 引用，空列表时抛错',
+          ' * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错',
         ],
         text: [
           '// meow-rs 不支持的协议类型：脚本侧提前剔除（类型清单见 Docs/MeowRS适配方案.md 实证 #18）',
@@ -327,16 +328,19 @@ const MEOW_FEATURES = [
       {
         id: 'meow-unsupported-types-apply',
         why: '接在现有过滤链上，保持 direct/reject/rematch 的既有语义不变',
-        marker: /if \(meowUnsupportedProxyTypes\.has\(type\)\) return false;/,
+        marker: /if \(meowUnsupportedProxyTypes\.has\(type\)\) continue;/,
         op: 'insertAfter',
+        // 上游 2026-12-29（5c7be15）把 originalProxies.filter() 改写成 for...of 循环：
+        // 剔除动作必须用 continue，用 return false 会直接结束整个 filterAndNormalizeProxies，
+        // 把全部订阅节点一起丢掉。
         anchor: [
-          '  const filteredRawProxies = originalProxies.filter((proxy) => {',
-          "  const type = String(proxy.type ?? '').toLowerCase();",
+          "    const type = String(proxy.type ?? '').toLowerCase();",
+          "    if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns') continue;",
         ],
         text: [
-          '    if (meowUnsupportedProxyTypes.has(type)) return false;',
+          '    if (meowUnsupportedProxyTypes.has(type)) continue;',
           '    // meow 的 trojan 适配器只有 TLS+TCP：带 ws 的 trojan 下发后必然连不上（实证 #19）',
-          "    if (type === 'trojan' && String(proxy.network ?? '').toLowerCase() === 'ws') return false;",
+          "    if (type === 'trojan' && String(proxy.network ?? '').toLowerCase() === 'ws') continue;",
         ].join('\n'),
       },
     ],
