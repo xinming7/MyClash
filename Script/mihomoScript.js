@@ -37,7 +37,7 @@ const ruleOptionsEnable = {
   Netflix: true, // Netflix视频平台
   Emby: true, // Emby媒体服务
   Spotify: true, // Spotify音乐服务
-  Cloudflare: false, // Cloudflare服务
+  Cloudflare: true, // Cloudflare服务
   Reddit: false, // Reddit论坛
   Line: false, // Line通讯软件
   PikPak: false, // PikPak网盘服务

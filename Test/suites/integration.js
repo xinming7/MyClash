@@ -1340,7 +1340,6 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     });
     h.test('全量版默认关闭分流组：开关与配置块位于默认启用组之后、AdBlock 之前', () => {
       const disabledGroups = [
-        ['Cloudflare', 'cloudflare', 'Cloudflare'],
         ['Reddit', 'reddit', 'Reddit'],
         ['Line', 'line', 'Line'],
         ['PikPak', 'pikpak', 'PikPak'],
@@ -1387,6 +1386,32 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         }
       });
     });
+    if (script.file === 'Script/mihomoScript.js') {
+      h.test('Cloudflare 默认开启（本 fork 覆盖上游默认关闭），开关与配置块位置不变', () => {
+        const keys = Object.keys(api.ruleOptionsEnable);
+        const configNames = api.functionalGroupConfigs.map((group) => group.name);
+        h.assertEqual(api.ruleOptionsEnable.Cloudflare, true, 'Cloudflare 应默认开启');
+        h.assert(keys.indexOf('Cloudflare') > keys.indexOf('Spotify'), 'Cloudflare 开关应排在默认启用组之后');
+        h.assert(keys.indexOf('Cloudflare') < keys.indexOf('Reddit'), 'Cloudflare 开关应排在其余默认关闭组之前');
+        h.assert(
+          configNames.indexOf('Cloudflare') > configNames.indexOf('Spotify') &&
+            configNames.indexOf('Cloudflare') < configNames.indexOf('Reddit'),
+          'Cloudflare 配置块应保持在 Spotify 之后、Reddit 之前',
+        );
+
+        const out = api.main(fx.minimalSubscription());
+        h.assert(groupByName(out['proxy-groups'], 'Cloudflare'), '默认应生成 Cloudflare 组');
+        h.assert('cloudflare' in out['rule-providers'], '默认应加载 cloudflare 规则集');
+        h.assert(out.rules.includes('RULE-SET,cloudflare,Cloudflare'), '默认应生成 Cloudflare 规则');
+        h.assert('rule-set:cloudflare' in out.dns['nameserver-policy'], '默认应写入 Cloudflare DNS 策略');
+        withOptions(api, { Cloudflare: false }, () => {
+          const disabledOut = api.main(fx.minimalSubscription());
+          h.assert(!groupByName(disabledOut['proxy-groups'], 'Cloudflare'), '关闭后应移除 Cloudflare 组');
+          h.assert(!('cloudflare' in disabledOut['rule-providers']), '关闭后应移除 cloudflare 规则集');
+          h.assert(!disabledOut.rules.includes('RULE-SET,cloudflare,Cloudflare'), '关闭后应移除 Cloudflare 规则');
+        });
+      });
+    }
   }
   h.test('分流组添加所有节点=true → 分流组含全部节点', () =>
     withOptions(api, { 分流组添加所有节点: true }, () => {

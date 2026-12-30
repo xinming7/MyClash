@@ -86,6 +86,22 @@ const FEATURES = [
   // EHentai / Patreon 八个分流组默认关闭并调整顺序，原先对应这 6 个组的补丁
   // （toggle-line/crypto/reddit/pikpak/patreon/ehentai-off）已与上游一致，随之删除；
   // 上游若把任一开关改回 true，再按 fork 意图补回对应补丁。
+  // 其中 Cloudflare 由本 fork 补丁 toggle-cloudflare-on 单独改回 true，其余七个组仍跟随上游。
+  {
+    id: 'cloudflare-default-on',
+    title: '「Cloudflare」分流组默认开启（仅全量版）',
+    only: 'full',
+    patches: [
+      {
+        id: 'toggle-cloudflare-on',
+        why: '本 fork 全量版默认启用 Cloudflare 分流组（上游 2026-12-30 26bd52c 起默认关闭）',
+        marker: /Cloudflare: true, \/\/ Cloudflare服务/,
+        op: 'replace',
+        anchor: '  Cloudflare: false, // Cloudflare服务',
+        text: '  Cloudflare: true, // Cloudflare服务',
+      },
+    ],
+  },
   {
     id: 'toggles-default-off',
     title: '精简策略组：Meta 默认关闭（仅全量版；其余组跟随上游默认配置）',
