@@ -11,7 +11,7 @@
  *
  * 三个子命令：
  *   compare  对比本地与上游的分叉情况，并检查本 fork 特性是否都还在位
- *   apply    把本 fork 特性幂等注入到 4 个目标（两个脚本 + 两个静态配置，可 --dry-run 只看不改）
+ *   apply    把本 fork 特性幂等注入到 3 个目标（两个脚本 + 全量静态配置，可 --dry-run 只看不改）
  *   verify   只做特性在位检查（适合放进 CI / pre-commit）
  *
  * 用法：
@@ -40,15 +40,12 @@ const {
 const { FEATURES } = require('./lib/feature-manifest');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-// 4 个派生目标：两个脚本 + 两个静态配置。
-// Config 也纳入的原因：上游每 10 个提交有 8 个会动 Config，而本 fork 在每个配置里各有
+// 3 个派生目标：两个脚本 + 全量静态配置。
+// Config 也纳入的原因：上游每 10 个提交有 8 个会动 Config，而本 fork 在配置里有
 // 两处固定改动（头部链接、QUIC 屏蔽启用）；不纳入就只能靠人工解冲突。
-const DEFAULT_FILES = [
-  'Script/mihomoScript.js',
-  'Script/mihomoScriptLite.js',
-  'Config/mihomoConfig.yaml',
-  'Config/mihomoConfigLite.yaml',
-];
+// 上游 2026-12-30 `26bd52c` 删除了 Config/mihomoConfigLite.yaml（以及 concord 精简版配置），
+// 本 fork 跟随删除，不再把它当派生目标。
+const DEFAULT_FILES = ['Script/mihomoScript.js', 'Script/mihomoScriptLite.js', 'Config/mihomoConfig.yaml'];
 const UPSTREAM_REMOTE = 'upstream';
 const SCRIPT_FILES = DEFAULT_FILES;
 

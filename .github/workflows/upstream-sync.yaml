@@ -151,19 +151,33 @@ jobs:
           echo "冲突全部位于派生目标或 README，改用「上游侧 + 重新注入」重建"
           PRE_MERGE=$(git rev-parse HEAD)
           git merge --abort
-          git merge "$UPSTREAM_REF" -X theirs --no-edit
-          # -X theirs 只解冲突块，不会删掉本地在非冲突区新增的旧补丁产物；
-          # 派生目标必须整体回到上游原版，再由清单从零注入。
-          git checkout "$UPSTREAM_REF" -- \
+          # -X theirs 只解冲突块；当上游删除了本地修改过的派生目标时会留下
+          # modify/delete 冲突并以非 0 退出，这里允许停在冲突态，随后按上游树逐个对齐。
+          git merge "$UPSTREAM_REF" -X theirs --no-edit || true
+          # 派生目标必须整体回到上游原版（上游已删除的则跟随删除），再由清单从零注入。
+          for f in \
             Script/mihomoScript.js \
             Script/mihomoScriptLite.js \
             Config/mihomoConfig.yaml \
-            Config/mihomoConfigLite.yaml
+            Config/mihomoConfigLite.yaml; do
+            if git cat-file -e "$UPSTREAM_REF:$f" 2>/dev/null; then
+              git checkout "$UPSTREAM_REF" -- "$f"
+            else
+              echo "::notice::$f 在上游已删除，跟随删除本地副本"
+              git rm -f --ignore-unmatch -- "$f"
+            fi
+          done
           # README 是 fork 所有的门面文档：整体回退到合并前版本，避免半合并结构。
           if [ "$NEED_OURS" = "1" ]; then
             echo "::notice::README.md 已整体恢复为合并前的 fork 版本；上游对 README 的文案更新不会自动合入，如需同步请人工移植"
             echo "readme_conflict=1" >> "$GITHUB_ENV"
             git checkout "$PRE_MERGE" -- README.md
+          fi
+          UNMERGED=$(git diff --name-only --diff-filter=U)
+          if [ -n "$UNMERGED" ]; then
+            echo "::error::重建后仍有未解决冲突：$UNMERGED"
+            git merge --abort
+            exit 1
           fi
           node Tools/sync-upstream.js apply
 

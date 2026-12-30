@@ -66,10 +66,7 @@ const CASES = [
   { name: 'lite-chain', script: 'Script/mihomoScriptLite.js', options: '{"链式代理":true}', nodes: NODES },
 ];
 
-const STATIC_CASES = [
-  { name: 'static-full', src: 'Config/mihomoConfig.yaml' },
-  { name: 'static-lite', src: 'Config/mihomoConfigLite.yaml' },
-];
+const STATIC_CASES = [{ name: 'static-full', src: 'Config/mihomoConfig.yaml' }];
 
 function usage() {
   console.error('用法: node Tools/validate-configs.js <mihomo-bin>');

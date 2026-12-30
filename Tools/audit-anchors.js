@@ -33,12 +33,12 @@ const { applyFeaturesToContent, findAll, toCandidates } = require('./lib/patch-e
 const { FEATURES } = require('./lib/feature-manifest');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-// 4 个派生目标都要体检：2026-11-13 起 Config 也走补丁清单
+// 3 个派生目标都要体检：2026-11-13 起 Config 也走补丁清单；
+// 上游 2026-12-30 删除精简版静态配置后只剩 config-full
 const FILES = {
   full: 'Script/mihomoScript.js',
   lite: 'Script/mihomoScriptLite.js',
   'config-full': 'Config/mihomoConfig.yaml',
-  'config-lite': 'Config/mihomoConfigLite.yaml',
 };
 const DEFAULT_REF = 'upstream/main';
 
@@ -100,7 +100,7 @@ function parseArgs(argv) {
 function flavorsOf(feature, patch) {
   const only = patch.only || feature.only;
   if (only) return [only];
-  return feature.target === 'config' ? ['config-full', 'config-lite'] : ['full', 'lite'];
+  return feature.target === 'config' ? ['config-full'] : ['full', 'lite'];
 }
 
 /** 按补丁引擎的规则取出某个版本的字段（字符串 / {full,lite} 对象） */
@@ -293,7 +293,7 @@ function pad(text, width) {
 }
 
 function printReport({ summary, rows }) {
-  console.log(`${c('bold', '锚点体检')}  ${c('dim', '把 4 个派生目标回放到上游原版，检查每个锚点还能不能用')}`);
+  console.log(`${c('bold', '锚点体检')}  ${c('dim', '把 3 个派生目标回放到上游原版，检查每个锚点还能不能用')}`);
   console.log(`上游引用：${summary.ref}`);
   console.log(
     `规模：${summary.patchFlavorPairs} 个「补丁 × 版本」组合 / ${summary.patches} 个补丁 / ${summary.features} 个特性`,

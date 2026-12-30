@@ -82,9 +82,13 @@ const FEATURES = [
   // 精简版（mihomoScriptLite.js）没有这些开关，故 only: 'full'。上游若把任一开关删掉，
   // 对应补丁会「锚点未找到」报错——届时按意图从本块删除该条即可。
   // 2026-12-23 上游 dd58a50 彻底移除负载均衡组，toggle-lb-off 随之删除。
+  // 2026-12-30 上游 26bd52c 把 Cloudflare / Reddit / Line / PikPak / Crypto / PayPal /
+  // EHentai / Patreon 八个分流组默认关闭并调整顺序，原先对应这 6 个组的补丁
+  // （toggle-line/crypto/reddit/pikpak/patreon/ehentai-off）已与上游一致，随之删除；
+  // 上游若把任一开关改回 true，再按 fork 意图补回对应补丁。
   {
     id: 'toggles-default-off',
-    title: '精简策略组：Meta / Line / Crypto / Reddit / PikPak / Patreon / EHentai 默认关闭（仅全量版）',
+    title: '精简策略组：Meta 默认关闭（仅全量版；其余组跟随上游默认配置）',
     only: 'full',
     patches: [
       {
@@ -94,54 +98,6 @@ const FEATURES = [
         op: 'replace',
         anchor: '  Meta: true, // Meta服务',
         text: '  Meta: false, // Meta服务',
-      },
-      {
-        id: 'toggle-line-off',
-        why: '本 fork 全量版默认关闭 Line 分流组',
-        marker: /Line: false, \/\/ Line通讯软件/,
-        op: 'replace',
-        anchor: '  Line: true, // Line通讯软件',
-        text: '  Line: false, // Line通讯软件',
-      },
-      {
-        id: 'toggle-crypto-off',
-        why: '本 fork 全量版默认关闭加密货币相关分流组',
-        marker: /Crypto: false, \/\/ 加密货币相关服务/,
-        op: 'replace',
-        anchor: '  Crypto: true, // 加密货币相关服务',
-        text: '  Crypto: false, // 加密货币相关服务',
-      },
-      {
-        id: 'toggle-reddit-off',
-        why: '本 fork 全量版默认关闭 Reddit 分流组',
-        marker: /Reddit: false, \/\/ Reddit论坛/,
-        op: 'replace',
-        anchor: '  Reddit: true, // Reddit论坛',
-        text: '  Reddit: false, // Reddit论坛',
-      },
-      {
-        id: 'toggle-pikpak-off',
-        why: '本 fork 全量版默认关闭 PikPak 分流组',
-        marker: /PikPak: false, \/\/ PikPak网盘服务/,
-        op: 'replace',
-        anchor: '  PikPak: true, // PikPak网盘服务',
-        text: '  PikPak: false, // PikPak网盘服务',
-      },
-      {
-        id: 'toggle-patreon-off',
-        why: '本 fork 全量版默认关闭 Patreon 分流组',
-        marker: /Patreon: false, \/\/ Patreon创作者赞助平台/,
-        op: 'replace',
-        anchor: '  Patreon: true, // Patreon创作者赞助平台',
-        text: '  Patreon: false, // Patreon创作者赞助平台',
-      },
-      {
-        id: 'toggle-ehentai-off',
-        why: '本 fork 全量版默认关闭 EHentai 分流组',
-        marker: /EHentai: false, \/\/ E-Hentai网站/,
-        op: 'replace',
-        anchor: '  EHentai: true, // E-Hentai网站',
-        text: '  EHentai: false, // E-Hentai网站',
       },
     ],
   },
@@ -879,7 +835,9 @@ const FEATURES = [
         // 上游 2026-12-29（5c7be15）把分流组配置收进 functionalGroupConfigs、地区组换成 nodeGroupConfigs，
         // 原来的 ...regionServiceConfigs 已不存在。必须落在 functionalGroupConfigs 内：这个数组才是
         // buildFunctionalGroups 里逐个装配分流组（含 allowPass/直连 语义）的来源。
-        anchor: ["    rules: ['RULE-SET,category-ads,AdBlock'],", '  },'],
+        // 上游 2026-12-30（26bd52c）把 8 个默认关闭组 + AdBlock 连续排在数组末尾并加了断言，
+        // 因此本 fork 的设备出口组改插在 Spotify 块之后（默认启用组之后、默认关闭组之前）。
+        anchor: ["    ipRules: ['RULE-SET,spotify_ip,Spotify'],", '  },'],
         text: [
           '  {',
           "    name: '指定设备出口',",
@@ -894,8 +852,9 @@ const FEATURES = [
   },
 
   // ---------------- 静态配置（Config/*.yaml） ----------------
-  // 上游平均每 10 个提交有 8 个会动 Config，而这两个文件里各有两处固定改动。
-  // 纳入派生体系后，L1 重建可以把它们一起「取上游侧 + 重新注入」，不必再人工解冲突。
+  // 上游平均每 10 个提交有 8 个会动 Config，而全量静态配置里有两处固定改动。
+  // 纳入派生体系后，L1 重建可以「取上游侧 + 重新注入」，不必再人工解冲突。
+  // 上游 2026-12-30 `26bd52c` 删除了精简版静态配置，本 fork 跟随删除。
   // 注意 `target: 'config'`：脚本补丁与配置补丁严格分区，否则脚本锚点会在 YAML 里乱撞。
   {
     id: 'config-brand',
@@ -911,27 +870,18 @@ const FEATURES = [
         anchor: '#  配置链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfig.yaml',
         text: '#  配置链接：https://raw.githubusercontent.com/xinming7/MyClash/main/Config/mihomoConfig.yaml',
       },
-      {
-        id: 'config-brand-lite',
-        why: '同上，精简版只差文件名',
-        only: 'config-lite',
-        marker:
-          /配置链接：https:\/\/raw\.githubusercontent\.com\/xinming7\/MyClash\/main\/Config\/mihomoConfigLite\.yaml/,
-        op: 'replace',
-        anchor: '#  配置链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfigLite.yaml',
-        text: '#  配置链接：https://raw.githubusercontent.com/xinming7/MyClash/main/Config/mihomoConfigLite.yaml',
-      },
     ],
   },
 
   {
     id: 'config-quic-enable',
-    title: '静态配置里 QUIC 屏蔽默认启用（两版）',
+    title: '静态全量配置里 QUIC 屏蔽默认启用',
     target: 'config',
+    only: 'config-full',
     patches: [
       {
         id: 'config-quic-enable',
-        why: '上游把这条规则注释掉了；本 fork 两版都默认启用（与脚本里 quic-default-on 的取舍一致）',
+        why: '上游把这条规则注释掉了；本 fork 默认启用（与脚本里 quic-default-on 的取舍一致）',
         marker: /本 fork 默认启用/,
         op: 'replace',
         anchor: [

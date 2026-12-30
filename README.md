@@ -28,14 +28,14 @@
 - **同步上游规则修复**：移除「圣地亚哥」地区匹配词；`屏蔽代理QUIC流量` 改用 `RULE-SET,cn` + `cn_ip` 判定（上游 2026-11-05）；开关名跟随上游 2026-11-06 的统一命名（原 `屏蔽国外QUIC`）
 - **CDN 跟随上游**：图标与规则集 CDN 自 2026-11-06 起随上游切到 `fastly.jsdelivr.net`（原 `cdn.jsdmirror.com`）；上游同时删掉了 `DOMAIN,cdn.jsdmirror.com,直连` 前置规则，本 fork 只保留自有规则集源（gh-proxy）的直连条目
 - **`屏蔽代理QUIC流量` 默认开启**：上游 2026-11-05 把默认值从 `true` 改成 `false`，本 fork 两版脚本都**保持默认开启**（QUIC 走 UDP，屏蔽后回落 TCP 通常更稳），两个静态 `Config/*.yaml` 里那条规则也已取消注释。不想要可在 Bettbox 里关掉（静态配置则手动注释该行），规则实现本身完全跟随上游
-- **精简策略组（全量版默认关闭）**：全量版默认关闭 `Meta`、`Line`、`Crypto`、`Reddit`、`PikPak`、`Patreon`、`EHentai` 七个服务分流组（减少无用策略组，相关节点回落到「漏网之鱼」）；`VG` 家宽策略组也默认关闭。上游已移除 `负载均衡` 策略组。需要时可在 Bettbox 里重新打开对应服务开关（或改脚本 `ruleOptionsEnable`）。精简版脚本没有这些开关，行为不受影响。
+- **精简策略组（全量版默认关闭）**：全量版默认关闭 `Meta`（本 fork 额外关闭）以及 `Cloudflare`、`Reddit`、`Line`、`PikPak`、`Crypto`、`PayPal`、`EHentai`、`Patreon` 八个服务分流组（跟随上游 2026-12-30 调整，减少无用策略组，相关节点回落到「漏网之鱼」）；`VG` 家宽策略组也默认关闭。上游已移除 `负载均衡` 策略组，并新增 `英国`、`法国`、`加拿大`、`澳大利亚`、`俄罗斯`、`印度`、`马来西亚` 七个默认关闭的地区组。需要时可在 Bettbox 里重新打开对应服务开关（或改脚本 `ruleOptionsEnable`）。精简版脚本没有这些开关，行为不受影响。
 - **同步上游 DNS 调整**：`fake-ip-filter` 里的 `rule-set:geolocation-cn` 换成 `rule-set:cn`（上游 2026-11-05），本 fork 的自定义过滤集 `custom_fakeip_filter` 仍注册在该数组尾部
 - **修复极简国内外分流模式崩溃**：修复开启「极简国内外分流模式」（上游 2026-11-06 前叫「极简模式」）时的 `TypeError: vgCfGroups is not iterable`
 - **链式代理完全跟随上游**：上游曾于 `cf3d3f6a` 移除、又于 `e0eb0da` 恢复；本 fork 不再维护自有实现，开关、`dialer-proxy` 处理、以及「链式中转」/「链式落地」两个策略组一律用上游代码（2026-11-03 已移除此前的本地语义改动）。**注意上游的两个既有行为**：①开关开启时会把自定义节点已写的 `dialer-proxy` 直接覆盖为「链式中转」，手写的多级链路不保留；②开关关闭后会清空自定义节点上的 `dialer-proxy`（上游 2026-12-29 `5c7be15` 起），不再留下悬空引用，但手写的多级链路也会一并被清掉
 - **分发与开发分离**：客户端导入的 raw 链接指向 `stable` 分支，`main` 是开发分支。自动同步、日常提交都只动 `main`；只有打了 `vX.Y.Z` tag，`release` workflow 才会把 `stable` 快进到该 tag 指向的提交——一次误提交不会再直接推给所有客户端
 - **指定设备出口（仅全量版）**：新增开关 `指定设备出口`（默认 `true`）与设备 IP `指定设备IP`（默认 `192.168.31.113`，需在路由器 DHCP 中固定）；开启后生成 `指定设备出口` 策略组，候选出口以 `PASS` 开头，随后复用应用分流组逻辑（默认代理、CF/VG 组、启用的基础组与地区组、自定义节点组；只有开启 `分流组添加所有节点` 才加入全部节点，并保留 `直连`）；选择 `PASS` 表示跳过当前来源 IP 规则，继续按后续规则正常分流，并为该来源 IP 生成 `SRC-IP-CIDR` 规则；RFC1918 内网地址仍直连，策略组位于 `⚡ CF前置` 组之前，并会出现在 Bettbox 策略组开关列表中。极简国内外分流模式或关闭该开关时，策略组和规则都不生成（全量版）
 - **CF / VG 家宽拆分**：`VG` 是总开关，`CF前置` 控制 `⚡ CF前置`，`VG家宽` 控制 `VG家宽` / `🏠 家宽自动` 且**依赖 `CF前置` 开启**（`CF前置: false` 时 `VG家宽` 会被强制关闭）；默认 `VG: true`、`CF前置: true`、`VG家宽: false`，即保留 `⚡ CF前置`，不生成 `VG家宽` / `🏠 家宽自动`。关闭对应子开关后节点会正常回落到上游「家宽节点」与地区组，不会消失（全量版）
-- **新增自定义规则集**：接入 `custom_proxy` / `custom_direct` / `custom_direct_ip` 分流规则与 `custom_fakeip_filter` 假 IP 过滤，来自 [ruleset-builder](https://github.com/xinming7/ruleset-builder)，不受任何开关控制、始终生效（全量版、精简版脚本与静态配置 `mihomoConfig.yaml` 均已接入；`mihomoConfigLite.yaml` 未接入）
+- **新增自定义规则集**：接入 `custom_proxy` / `custom_direct` / `custom_direct_ip` 分流规则与 `custom_fakeip_filter` 假 IP 过滤，来自 [ruleset-builder](https://github.com/xinming7/ruleset-builder)，不受任何开关控制、始终生效（全量版、精简版脚本与静态配置 `mihomoConfig.yaml` 均已接入）
 - **修复基础组为空导致的校验失败**：订阅仅含家宽/优选节点时，`VG` 过滤会让 `includeAll` 分流组变成空数组，mihomo 校验会拒绝；现由空组回退兜底（全量版）
 - **补全规则集下载直连域名**：`v6.gh-proxy.org`、`gh-proxy.org`、`static-file-global.353355.xyz` 加入前置直连，避免规则集拉取时走代理形成循环依赖（这三条是本 fork 自有源；上游的 CDN 直连条目已于 2026-11-06 随 CDN 切换删除，不再补回）
 - **家宽节点并存两套语义**：上游的「家宽节点」组按 `家宽|住宅|原生IP|家庭宽带|ISP|RES|residential` 关键词归类；本 fork 的 `VG家宽` / `🏠 家宽自动` 只认 `🏠 XX-家宽-NN` 固定格式。`VG家宽` 开启时这些节点不会重复进「家宽节点」与地区组；`CF前置` 开启时“优选”节点只进 `⚡ CF前置`。关闭对应子开关后节点会正常回落，不会消失（全量版）
@@ -64,8 +64,8 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLit
 
 | 内核    | 适用客户端                             | 对应文件                                                                                     |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| mihomo  | 绝大多数 mihomo 内核客户端             | `mihomoScript.js` / `mihomoScriptLite.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`     |
-| Concord | FlClash 新内核                         | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
+| mihomo  | 绝大多数 mihomo 内核客户端             | `mihomoScript.js` / `mihomoScriptLite.js`、`mihomoConfig.yaml`                               |
+| Concord | FlClash 新内核                         | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml`                            |
 | Meow-RS | Meow（meow-rs 内核的客户端）           | `meowScript.js`（`Config/` 暂无静态配置，需用脚本生成）                                      |
 | Honk    | BoxProxy Honk（Android eBPF 透明代理） | `Honk/config.dae`（由 `mihomoConfig.yaml` 手工转换，**需自行填订阅**）                       |
 
@@ -150,13 +150,9 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Script/mihomoScriptLit
 https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfig.yaml
 ```
 
-- **精简版**
-
-[mihomoConfigLite.yaml](/Config/mihomoConfigLite.yaml)，复制下面这个链接使用👇👇👇
-
-```text
-https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfigLite.yaml
-```
+> [!NOTE]
+>
+> 上游 2026-12-30 起不再提供精简版静态配置（`mihomoConfigLite.yaml` / `concordConfigLite.yaml`）；需要精简策略组请使用精简版覆写脚本 `mihomoScriptLite.js`。
 
 ---
 
@@ -168,14 +164,14 @@ https://raw.githubusercontent.com/xinming7/MyClash/stable/Config/mihomoConfigLit
 # 1. 对比：上游领先哪些提交（标出哪些改了脚本）+ 本 fork 特性是否还在位
 node Tools/sync-upstream.js compare --fetch
 
-# 2. 注入：把本 fork 特性幂等地注入 4 个派生目标（两个脚本 + 两个静态配置，先 dry-run 看改动）
+# 2. 注入：把本 fork 特性幂等地注入 3 个派生目标（两个脚本 + 全量静态配置，先 dry-run 看改动）
 node Tools/sync-upstream.js apply --dry-run
 node Tools/sync-upstream.js apply
 
 # 3. 校验：只检查特性完整性，可用于 CI
 node Tools/sync-upstream.js verify
 
-# 4. 回放：确认「当前文件 == 上游原版 + 特性清单」，无未声明漂移（4 个目标逐个比对）
+# 4. 回放：确认「当前文件 == 上游原版 + 特性清单」，无未声明漂移（3 个目标逐个比对）
 node Tools/sync-upstream.js replay
 
 # 5. 体检：上游大改前先看哪些锚点已经贴近断裂边缘（死锚点会非 0 退出）
@@ -193,7 +189,7 @@ node Tools/audit-anchors.js
 
 仓库已配置 `.github/workflows/upstream-sync.yaml`：每天北京时间 04:00 检查上游，也可在 Actions 页手动触发（支持 `ref` 与 `dry_run`）。
 
-因为 `replay` 能证明两个脚本等于「上游原版 + 特性清单」，脚本被当作**派生产物**而非合并对象：遇到冲突时不做人工式合并，而是取上游侧后重新注入，正确性由 `replay` 逐字节保证；`README.md` 视为 fork 所有，冲突时整体保留 fork 版本（上游文案更新需人工移植）。流程全程在临时分支，八项校验（verify / 幂等 / replay / Meow-RS 生成、方言与真启动 / 测试（上游 + fork 两套）/ mihomo -t / 文档行号 / 仓库事实一致性）未全部通过不会推送 `main`；失败会开 issue 附排查顺序与回滚命令，`main` 保持原样。
+因为 `replay` 能证明两个脚本与全量静态配置等于「上游原版 + 特性清单」，这些派生目标被当作**派生产物**而非合并对象：遇到冲突时不做人工式合并，而是取上游侧后重新注入，正确性由 `replay` 逐字节保证；`README.md` 视为 fork 所有，冲突时整体保留 fork 版本（上游文案更新需人工移植）。流程全程在临时分支，八项校验（verify / 幂等 / replay / Meow-RS 生成、方言与真启动 / 测试（上游 + fork 两套）/ mihomo -t / 文档行号 / 仓库事实一致性）未全部通过不会推送 `main`；失败会开 issue 附排查顺序与回滚命令，`main` 保持原样。
 
 > 分发走 `@stable`，同步 workflow 只推 `main`，所以自动同步不会直接影响客户端；但打 tag 发布时 `stable` 会快进到 tag 指向的提交，校验顺序仍不可省。首次真推已于 2026-11-01 演练通过（零变更、238 项测试与 mihomo `-t` 四份配置全绿）；`dry_run` 留给「先看差异再决定推不推」的场景。2026-11-03 起内核校验扩到八份（新增「极简国内外分流模式 + VG」「VG + 链式代理 + 自定义节点」「全量版关闭 VG」「精简版 + 链式代理」），2026-12-07 起随 CF/VG 子开关矩阵（含「CF前置 关闭」回落路径）增至十份；2026-12-04 起同步流程还会真启动 Meow-RS 内核，并检查仓库文档/依赖/CI 的事实一致性。
 

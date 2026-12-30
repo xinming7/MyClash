@@ -37,7 +37,6 @@ const FLAVOR_LABELS = {
   full: '全量版脚本',
   lite: '精简版脚本',
   'config-full': '全量版配置',
-  'config-lite': '精简版配置',
 };
 
 function flavorOf(filePath) {
@@ -45,9 +44,8 @@ function flavorOf(filePath) {
   if (base === 'mihomoScript.js') return 'full';
   if (base === 'mihomoScriptLite.js' || base === 'Script.js') return 'lite';
   if (base === 'mihomoConfig.yaml') return 'config-full';
-  if (base === 'mihomoConfigLite.yaml') return 'config-lite';
   throw new PatchError(
-    `无法识别的目标文件：${base}（只支持 mihomoScript.js / mihomoScriptLite.js / mihomoConfig.yaml / mihomoConfigLite.yaml）`,
+    `无法识别的目标文件：${base}（只支持 mihomoScript.js / mihomoScriptLite.js / mihomoConfig.yaml）`,
   );
 }
 
@@ -60,7 +58,7 @@ function flavorLabel(flavor) {
  * 特性是否适用于该目标。
  *
  * `target` 缺省视为 `script`（保持历史行为，老特性不必逐个加字段）：
- * 脚本补丁只跑在两个脚本上，配置补丁只跑在两个 Config 上，互不串门。
+ * 脚本补丁只跑在两个脚本上，配置补丁只跑在全量静态配置上，互不串门。
  * 串门的后果很严重——脚本补丁的锚点在 YAML 里必然找不到，会让整个文件注入失败。
  */
 function featureAppliesTo(feature, flavor) {
